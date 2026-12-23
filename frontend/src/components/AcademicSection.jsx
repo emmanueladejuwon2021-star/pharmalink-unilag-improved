@@ -173,7 +173,6 @@ export default function AcademicSection({ user, token }) {
   };
 
   const handleDeleteCourse = async (courseId, courseCode) => {
-    if (!window.confirm(`Are you sure you want to delete course ${courseCode}?`)) return;
     if (token && token.startsWith('demo-')) {
       setCourses((prev) => prev.filter((c) => c._id !== courseId && c.code !== courseCode));
       setSuccessMsg(`Course ${courseCode} deleted successfully.`);

@@ -257,7 +257,6 @@ export default function FeedSection({ user, token }) {
   };
 
   const handleDeletePost = async (postId) => {
-    if (!window.confirm('Are you sure you want to delete this post?')) return;
     if (token && token.startsWith('demo-')) {
       setPosts((prev) => prev.filter((p) => p._id !== postId));
       setSuccessMsg('Post deleted successfully.');
@@ -540,7 +539,6 @@ export default function FeedSection({ user, token }) {
   };
 
   const handleDeleteComment = async (postId, commentId) => {
-    if (!window.confirm('Are you sure you want to delete this reply?')) return;
     if (token && token.startsWith('demo-')) {
       setCommentsByPost((prev) => ({
         ...prev,

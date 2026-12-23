@@ -185,8 +185,7 @@ export default function AdminConsole({ token, currentUser }) {
     }
   }
 
-  async function handleRejectVerification(id) {
-    const reason = window.prompt('Please provide a reason for rejection:', 'Document unreadable or invalid.');
+  async function handleRejectVerification(id, reason = 'Document unreadable or invalid.') {
     if (!reason) return;
     try {
       setProcessingId(id);
