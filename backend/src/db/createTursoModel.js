@@ -154,6 +154,39 @@ function createTursoModel(tableName, options = {}) {
     data.deleteOne = async function () {
       await db().execute({ sql: `DELETE FROM ${tableName} WHERE id = ?`, args: [String(this._id)] });
     };
+    data.populate = async function (field) {
+      const TABLE_MAP = {
+        user: 'users',
+        author: 'users',
+        follower: 'users',
+        following: 'users',
+        uploader: 'users',
+        reviewedBy: 'users',
+        actor: 'users',
+        recipient: 'users',
+        reporter: 'users',
+        resolvedBy: 'users',
+        createdBy: 'users',
+        assignedTo: 'users',
+        post: 'posts',
+        comment: 'comments',
+        parentComment: 'comments'
+      };
+      const fieldName = field && typeof field === 'object' ? field.path : field;
+      const refId = this[fieldName];
+      const table = TABLE_MAP[fieldName];
+      if (refId && typeof refId === 'string' && table) {
+        const res = await db().execute({ sql: `SELECT id, data FROM ${table} WHERE id = ?`, args: [refId] });
+        if (res.rows[0]) {
+          const refData = JSON.parse(res.rows[0].data);
+          refData._id = res.rows[0].id;
+          refData.id = res.rows[0].id;
+          delete refData.password;
+          this[fieldName] = refData;
+        }
+      }
+      return this;
+    };
     if (typeof options.methods === 'object') {
       Object.assign(data, options.methods);
     }
