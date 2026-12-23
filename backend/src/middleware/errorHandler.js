@@ -1,16 +1,44 @@
+const multer = require('multer');
+
 function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-vars
-  const statusCode = err.statusCode || (res.statusCode >= 400 ? res.statusCode : 500);
+  if (err instanceof multer.MulterError) {
+    const message =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? 'Uploaded file exceeds the maximum allowed size.'
+        : `File upload error: ${err.message}`;
+    return res.status(400).json({
+      success: false,
+      message,
+      errors: null
+    });
+  }
+
+  let statusCode = err.statusCode || (res.statusCode >= 400 ? res.statusCode : 500);
+  let message = err.message || 'Internal Server Error';
+
+  if (err.name === 'CastError') {
+    statusCode = 400;
+    message = 'Invalid resource identifier.';
+  } else if (err.name === 'ValidationError') {
+    statusCode = 400;
+  }
+
+  const isProd = process.env.NODE_ENV === 'production';
+  if (isProd && statusCode >= 500) {
+    message = 'Internal Server Error';
+  }
+
   const response = {
     success: false,
-    message: err.message || 'Internal Server Error',
+    message,
     errors: err.errors || null
   };
 
-  if (process.env.NODE_ENV !== 'production' && err.stack) {
+  if (!isProd && err.stack) {
     response.stack = err.stack;
   }
 
-  res.status(statusCode).json(response);
+  return res.status(statusCode).json(response);
 }
 
 function notFoundHandler(req, res) {

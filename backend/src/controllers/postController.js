@@ -1,3 +1,4 @@
+const { awardPoints } = require('../services/pointsService');
 const Post = require('../models/Post');
 const User = require('../models/User');
 const Like = require('../models/Like');
@@ -141,6 +142,8 @@ async function createPost(req, res, next) {
         'stats.reputationPoints': 5
       }
     });
+
+    await awardPoints(user._id, 'post_created', { targetId: newPost._id });
 
     // Populate author details for immediate client rendering
     await newPost.populate('author', 'fullName level department verificationStatus role avatar matricNumber');

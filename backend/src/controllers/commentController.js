@@ -1,3 +1,4 @@
+const { awardPoints } = require('../services/pointsService');
 const Comment = require('../models/Comment');
 const Post = require('../models/Post');
 const User = require('../models/User');
@@ -73,6 +74,8 @@ async function createComment(req, res, next) {
     await User.findByIdAndUpdate(user._id, {
       $inc: { 'stats.reputationPoints': 2 }
     });
+
+    await awardPoints(user._id, 'comment_created', { targetId: comment._id });
 
     await comment.populate('author', 'fullName level department verificationStatus role avatar');
 

@@ -1,3 +1,5 @@
+const { awardPoints } = require('../services/pointsService');
+const { uploadFile } = require('../services/storageService');
 const Material = require('../models/Material');
 const User = require('../models/User');
 const {
@@ -62,14 +64,28 @@ async function uploadMaterial(req, res, next) {
       });
     }
 
+    // Handle uploaded file via storage abstraction (or allow fileUrl/fileName for API compatibility)
+    let resolvedFileUrl = fileUrl && typeof fileUrl === 'string' ? fileUrl.trim() : '';
+    let resolvedFileName = fileName && typeof fileName === 'string' ? fileName.trim() : '';
+    let resolvedFileSizeBytes = typeof fileSizeBytes === 'number' && fileSizeBytes >= 0 ? fileSizeBytes : Number(fileSizeBytes) || 0;
+    let resolvedMimeType = mimeType && typeof mimeType === 'string' ? mimeType.trim() : 'application/pdf';
+
+    if (req.file) {
+      const stored = await uploadFile(req.file, { folder: 'materials' });
+      resolvedFileUrl = stored.fileUrl;
+      resolvedFileName = stored.fileName;
+      resolvedFileSizeBytes = stored.fileSizeBytes;
+      resolvedMimeType = stored.mimeType;
+    }
+
     // Validate file details
-    if (!fileUrl || typeof fileUrl !== 'string' || !fileUrl.trim()) {
+    if (!resolvedFileUrl) {
       return res.status(400).json({
         success: false,
-        message: 'File URL is required.'
+        message: 'A material file or file URL is required.'
       });
     }
-    if (!fileName || typeof fileName !== 'string' || !fileName.trim()) {
+    if (!resolvedFileName) {
       return res.status(400).json({
         success: false,
         message: 'File name is required.'
@@ -137,10 +153,10 @@ async function uploadMaterial(req, res, next) {
       semester: semester.trim(),
       materialType: materialType.trim(),
       academicSession: academicSession ? academicSession.trim() : null,
-      fileUrl: fileUrl.trim(),
-      fileName: fileName.trim(),
-      fileSizeBytes: typeof fileSizeBytes === 'number' && fileSizeBytes >= 0 ? fileSizeBytes : 0,
-      mimeType: mimeType && typeof mimeType === 'string' ? mimeType.trim() : 'application/pdf',
+      fileUrl: resolvedFileUrl,
+      fileName: resolvedFileName,
+      fileSizeBytes: resolvedFileSizeBytes,
+      mimeType: resolvedMimeType,
       isVerifiedOfficial: verifiedOfficial
     });
 
@@ -153,6 +169,8 @@ async function uploadMaterial(req, res, next) {
         'stats.reputationPoints': 10
       }
     });
+
+    await awardPoints(user._id, 'material_uploaded', { targetId: newMaterial._id });
 
     await newMaterial.populate('uploader', 'fullName level department verificationStatus role avatar matricNumber');
 

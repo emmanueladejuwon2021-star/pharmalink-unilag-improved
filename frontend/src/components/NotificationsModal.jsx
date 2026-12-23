@@ -17,7 +17,6 @@ import {
   markNotificationAsRead,
   markAllNotificationsAsRead
 } from '../api/notifications';
-import { FALLBACK_NOTIFICATIONS } from '../data/mockFallbackData';
 
 export default function NotificationsModal({
   isOpen,
@@ -27,6 +26,8 @@ export default function NotificationsModal({
 }) {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
@@ -35,25 +36,21 @@ export default function NotificationsModal({
     }
   }, [isOpen]);
 
+  function updateCount(n) {
+    setUnreadCount(n);
+    if (onNotificationCountChange) onNotificationCountChange(n);
+  }
+
   async function loadNotifications() {
     try {
       setLoading(true);
-      if (token?.startsWith('demo-') || !token) {
-        setNotifications(FALLBACK_NOTIFICATIONS);
-        const unread = FALLBACK_NOTIFICATIONS.filter((n) => !n.isRead).length;
-        setUnreadCount(unread);
-        if (onNotificationCountChange) onNotificationCountChange(unread);
-        return;
-      }
+      setError('');
       const data = await fetchNotifications({ token });
       setNotifications(data.notifications || []);
-      setUnreadCount(data.unreadCount || 0);
-      if (onNotificationCountChange) onNotificationCountChange(data.unreadCount || 0);
+      updateCount(data.unreadCount || 0);
     } catch (err) {
-      setNotifications(FALLBACK_NOTIFICATIONS);
-      const unread = FALLBACK_NOTIFICATIONS.filter((n) => !n.isRead).length;
-      setUnreadCount(unread);
-      if (onNotificationCountChange) onNotificationCountChange(unread);
+      setNotifications([]);
+      setError(err.message || 'Failed to load notifications');
     } finally {
       setLoading(false);
     }
@@ -61,53 +58,25 @@ export default function NotificationsModal({
 
   async function handleMarkRead(id) {
     try {
-      if (token?.startsWith('demo-') || !token) {
-        setNotifications((prev) =>
-          prev.map((n) => (n._id === id ? { ...n, isRead: true } : n))
-        );
-        const notif = FALLBACK_NOTIFICATIONS.find((n) => n._id === id);
-        if (notif) notif.isRead = true;
-        const remaining = FALLBACK_NOTIFICATIONS.filter((n) => !n.isRead).length;
-        setUnreadCount(remaining);
-        if (onNotificationCountChange) onNotificationCountChange(remaining);
-        return;
-      }
+      setActionError('');
       const data = await markNotificationAsRead(id, { token });
       setNotifications((prev) =>
         prev.map((n) => (n._id === id ? { ...n, isRead: true } : n))
       );
-      setUnreadCount(data.unreadCount);
-      if (onNotificationCountChange) onNotificationCountChange(data.unreadCount);
+      updateCount(data.unreadCount || 0);
     } catch (err) {
-      setNotifications((prev) =>
-        prev.map((n) => (n._id === id ? { ...n, isRead: true } : n))
-      );
-      const notif = FALLBACK_NOTIFICATIONS.find((n) => n._id === id);
-      if (notif) notif.isRead = true;
-      const remaining = FALLBACK_NOTIFICATIONS.filter((n) => !n.isRead).length;
-      setUnreadCount(remaining);
-      if (onNotificationCountChange) onNotificationCountChange(remaining);
+      setActionError(err.message || 'Failed to mark notification as read');
     }
   }
 
   async function handleMarkAllRead() {
     try {
-      if (token?.startsWith('demo-') || !token) {
-        setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-        FALLBACK_NOTIFICATIONS.forEach((n) => (n.isRead = true));
-        setUnreadCount(0);
-        if (onNotificationCountChange) onNotificationCountChange(0);
-        return;
-      }
+      setActionError('');
       await markAllNotificationsAsRead({ token });
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-      setUnreadCount(0);
-      if (onNotificationCountChange) onNotificationCountChange(0);
+      updateCount(0);
     } catch (err) {
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-      FALLBACK_NOTIFICATIONS.forEach((n) => (n.isRead = true));
-      setUnreadCount(0);
-      if (onNotificationCountChange) onNotificationCountChange(0);
+      setActionError(err.message || 'Failed to mark all as read');
     }
   }
 
@@ -212,7 +181,26 @@ export default function NotificationsModal({
             </div>
           )}
 
-          {!loading && notifications.length === 0 && (
+          {!loading && error && (
+            <div
+              role="alert"
+              style={{ textAlign: 'center', padding: '28px 16px', fontSize: '12px', color: 'var(--danger, #ef4444)' }}
+              data-testid="notifications-error"
+            >
+              <p>{error}</p>
+              <button onClick={loadNotifications} data-testid="notifications-retry-btn" style={{ marginTop: '8px', fontWeight: 600, cursor: 'pointer' }}>
+                Retry
+              </button>
+            </div>
+          )}
+
+          {actionError && (
+            <div role="alert" data-testid="notifications-action-error" style={{ fontSize: '11px', color: 'var(--danger, #ef4444)', padding: '6px 12px' }}>
+              {actionError}
+            </div>
+          )}
+
+          {!loading && !error && notifications.length === 0 && (
             <div
               style={{ textAlign: 'center', padding: '36px 16px', fontSize: '12px', color: 'var(--text-muted)' }}
               data-testid="notifications-empty"
@@ -222,7 +210,7 @@ export default function NotificationsModal({
             </div>
           )}
 
-          {!loading &&
+          {!loading && !error &&
             notifications.map((notif) => (
               <div
                 key={notif._id}

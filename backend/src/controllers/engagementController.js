@@ -1,3 +1,4 @@
+const { awardPoints } = require('../services/pointsService');
 const Like = require('../models/Like');
 const ReLink = require('../models/ReLink');
 const Bookmark = require('../models/Bookmark');
@@ -68,6 +69,10 @@ async function toggleLikePost(req, res, next) {
         { $inc: { likesCount: 1 } },
         { new: true }
       );
+
+      if (String(post.author) !== String(user._id)) {
+        await awardPoints(post.author, 'like_received', { targetId: `${id}:${user._id}` });
+      }
 
       // Award author +1 reputation point
       await User.findByIdAndUpdate(post.author, {

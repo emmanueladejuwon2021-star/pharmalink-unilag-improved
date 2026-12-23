@@ -32,14 +32,16 @@ export async function fetchMaterialById(token, id) {
   return data;
 }
 
-export async function uploadMaterial(token, materialData) {
+export async function uploadMaterial(token, payload) {
+  const isFormData = typeof FormData !== 'undefined' && payload instanceof FormData;
+  const headers = { Authorization: `Bearer ${token}` };
+  if (!isFormData) {
+    headers['Content-Type'] = 'application/json';
+  }
   const res = await fetch(`${API_BASE}/materials`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`
-    },
-    body: JSON.stringify(materialData)
+    headers,
+    body: isFormData ? payload : JSON.stringify(payload)
   });
   const data = await res.json();
   if (!res.ok) {

@@ -24,6 +24,7 @@ import {
   toggleUserSuspension
 } from '../api/admin';
 import { fetchReportsQueue, resolveReport } from '../api/reports';
+import AnalyticsPanel from './AnalyticsPanel';
 import {
   FALLBACK_ADMIN_METRICS,
   FALLBACK_VERIFICATIONS,
@@ -384,6 +385,15 @@ export default function AdminConsole({ token, currentUser }) {
         >
           Moderation Reports ({reports.length})
         </button>
+        {currentUser?.role === 'admin' && (
+          <button
+            onClick={() => setActiveTab('analytics')}
+            className={`admin-nav-tab ${activeTab === 'analytics' ? 'active' : ''}`}
+            data-testid="admin-tab-analytics"
+          >
+            Analytics
+          </button>
+        )}
       </div>
 
       {/* Success & Error Banners */}
@@ -740,6 +750,9 @@ export default function AdminConsole({ token, currentUser }) {
             ))
           )}
         </div>
+      )}
+      {activeTab === 'analytics' && currentUser?.role === 'admin' && (
+        <AnalyticsPanel token={token} />
       )}
     </div>
   );

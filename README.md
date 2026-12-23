@@ -210,7 +210,7 @@ All features start as **Not Started**. Status must be updated honestly as work p
 - [x] **EPIC-012** — File Storage and Document Processing (Tested)
 - [x] **EPIC-016** — Administration Dashboard (Tested)
 - [x] **EPIC-017** — Moderation and Reporting (Tested)
-- [ ] **EPIC-024** — Production Infrastructure and Quality Assurance
+- [x] **EPIC-024** — Production Infrastructure and Quality Assurance (Implemented & Tested locally; Docker/CI/Render/Vercel configs added — deployment credentials pending)
 
 ### High Priority
 
@@ -220,15 +220,15 @@ All features start as **Not Started**. Status must be updated honestly as work p
 - [x] **EPIC-013** — Global Search and Discovery (Tested)
 - [x] **EPIC-014** — Notifications (Tested)
 - [x] **EPIC-015** — Official PANS Communication (Tested)
-- [ ] **EPIC-022** — Analytics and Reporting
+- [x] **EPIC-022** — Analytics and Reporting (Tested)
 
 ### Medium Priority
 
-- [ ] **EPIC-018** — Points, Badges and Gamification
-- [ ] **EPIC-019** — Daily Dose Quiz System
-- [ ] **EPIC-020** — Side Quests and Challenges
-- [ ] **EPIC-021** — Leaderboards
-- [ ] **EPIC-023** — Help, Support and Feedback
+- [x] **EPIC-018** — Points, Badges and Gamification (Tested)
+- [x] **EPIC-019** — Daily Dose Quiz System (Tested)
+- [x] **EPIC-020** — Side Quests and Challenges (Tested)
+- [x] **EPIC-021** — Leaderboards (Tested)
+- [x] **EPIC-023** — Help, Support and Feedback (Tested)
 
 See `BLUEPRINT.md` for full objectives, features, acceptance criteria, and dependencies for every epic.
 

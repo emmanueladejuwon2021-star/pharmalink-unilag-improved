@@ -11,7 +11,8 @@ import {
   LogOut,
   CheckCircle2,
   Search,
-  ShieldAlert
+  ShieldAlert,
+  Trophy
 } from 'lucide-react';
 import AuthModal from './components/AuthModal';
 import VerificationSection from './components/VerificationSection';
@@ -23,6 +24,9 @@ import AnnouncementsSection from './components/AnnouncementsSection';
 import AdminConsole from './components/AdminConsole';
 import SearchModal from './components/SearchModal';
 import NotificationsModal from './components/NotificationsModal';
+import GamificationSection from './components/GamificationSection';
+import HelpSupportModal from './components/HelpSupportModal';
+import QuizQuestsSection from './components/QuizQuestsSection';
 import { fetchUnreadCount } from './api/notifications';
 import './App.css';
 
@@ -41,6 +45,7 @@ export default function App() {
   // Modals
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [isSupportOpen, setIsSupportOpen] = useState(false);
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
 
   useEffect(() => {
@@ -330,6 +335,18 @@ export default function App() {
             <Bell />
             <span>PANS Official</span>
           </a>
+          <a
+            href="#leaderboards"
+            className={`nav-link ${activeView === 'gamification' ? 'active' : ''}`}
+            onClick={(e) => {
+              e.preventDefault();
+              setActiveView('gamification');
+            }}
+            data-testid="nav-gamification"
+          >
+            <Trophy />
+            <span>Leaderboards</span>
+          </a>
           {isStaff && (
             <a
               href="#admin"
@@ -345,7 +362,15 @@ export default function App() {
               <span>Admin Console</span>
             </a>
           )}
-          <a href="#quizzes" className="nav-link" data-testid="nav-quizzes">
+          <a
+            href="#quizzes"
+            className={`nav-link ${activeView === 'quizzes' ? 'active' : ''}`}
+            onClick={(e) => {
+              e.preventDefault();
+              setActiveView('quizzes');
+            }}
+            data-testid="nav-quizzes"
+          >
             <Layers />
             <span>Daily Dose Quizzes</span>
           </a>
@@ -392,6 +417,12 @@ export default function App() {
 
               {/* Official PANS Announcements Section (EPIC-015) */}
               {activeView === 'pans' && <AnnouncementsSection user={user} token={token} />}
+
+              {/* Points, Badges & Leaderboards (EPIC-018 & EPIC-021) */}
+              {activeView === 'gamification' && <GamificationSection token={token} user={user} />}
+
+              {/* Daily Dose Quizzes & Side Quests (EPIC-019 & EPIC-020) */}
+              {activeView === 'quizzes' && <QuizQuestsSection user={user} token={token} />}
 
               {/* Admin Console & Verification Queue (EPIC-016 & EPIC-017) */}
               {activeView === 'admin' && isStaff && <AdminConsole token={token} currentUser={user} />}
@@ -481,6 +512,14 @@ export default function App() {
         onNotificationCountChange={(cnt) => setUnreadNotifCount(cnt)}
       />
 
+      {/* Help & Support Modal (EPIC-023) */}
+      <HelpSupportModal
+        isOpen={isSupportOpen}
+        onClose={() => setIsSupportOpen(false)}
+        token={token}
+        currentUser={user}
+      />
+
       {/* Mobile Bottom Navigation Bar */}
       {user && (
         <nav className="mobile-nav" data-testid="mobile-nav">
@@ -533,6 +572,23 @@ export default function App() {
       {/* Footer */}
       <footer className="app-footer">
         BD-Pharm &copy; {new Date().getFullYear()} Faculty of Pharmacy, University of Lagos. All rights reserved.
+        {' · '}
+        <button
+          type="button"
+          onClick={() => setIsSupportOpen(true)}
+          data-testid="open-support-btn"
+          style={{
+            background: 'none',
+            border: 'none',
+            color: 'var(--primary)',
+            cursor: 'pointer',
+            padding: 0,
+            font: 'inherit',
+            textDecoration: 'underline'
+          }}
+        >
+          Help & Support
+        </button>
       </footer>
     </div>
   );

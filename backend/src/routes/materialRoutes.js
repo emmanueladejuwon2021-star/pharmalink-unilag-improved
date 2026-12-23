@@ -8,12 +8,13 @@ const {
   deleteMaterial
 } = require('../controllers/materialController');
 const { requireAuth } = require('../middleware/authMiddleware');
+const { uploadMaterialFile } = require('../middleware/uploadMiddleware');
 
 const router = express.Router();
 
 // List materials and upload material
 router.get('/', requireAuth, getMaterials);
-router.post('/', requireAuth, uploadMaterial);
+router.post('/', requireAuth, uploadMaterialFile, uploadMaterial);
 
 // Single material retrieval, update, and soft delete
 router.get('/:id', requireAuth, getMaterialById);
