@@ -1,44 +1,56 @@
-const mongoose = require('mongoose');
+const { getTursoClient, closeTursoClient, getDefaultUrl } = require('./turso');
+const { initializeTursoSchema } = require('./schema');
 
-let isConnected = false;
+let connected = false;
+let currentUrl = null;
 
-async function connectDB(uri) {
-  if (isConnected) {
-    return;
-  }
-
+/**
+ * Connect to Turso (libSQL) database and ensure schema exists.
+ * Falls back to local SQLite file (or :memory: in tests) when TURSO_DATABASE_URL is not set.
+ */
+async function connectDatabase(uri) {
   try {
-    const mongoUri = uri || process.env.MONGODB_URI || 'mongodb://localhost:27017/pharmalink_dev';
-    mongoose.set('strictQuery', true);
-    await mongoose.connect(mongoUri);
-    isConnected = true;
-    console.log('[Database] MongoDB connected successfully.');
+    const db = getTursoClient(uri);
+    await initializeTursoSchema(db);
+    await db.execute('SELECT 1');
+    connected = true;
+    currentUrl = uri || getDefaultUrl();
+    return db;
   } catch (err) {
-    console.error('[Database] MongoDB connection error:', err.message);
+    connected = false;
+    console.error('Database connection failed:', err.message);
     throw err;
   }
 }
 
-async function disconnectDB() {
-  if (!isConnected) return;
-  await mongoose.disconnect();
-  isConnected = false;
-  console.log('[Database] MongoDB disconnected.');
+/**
+ * Disconnect Turso database client gracefully.
+ */
+async function disconnectDatabase() {
+  await closeTursoClient();
+  connected = false;
+  currentUrl = null;
 }
 
+/**
+ * Get current database connection status.
+ */
 function getDatabaseStatus() {
-  // 0 = disconnected, 1 = connected, 2 = connecting, 3 = disconnecting
-  const states = ['disconnected', 'connected', 'connecting', 'disconnecting'];
-  const stateCode = mongoose.connection.readyState;
   return {
-    state: states[stateCode] || 'unknown',
-    readyState: stateCode,
-    connected: stateCode === 1
+    connected,
+    state: connected ? 'connected' : 'disconnected',
+    engine: 'turso/libsql',
+    url: currentUrl
+      ? currentUrl.startsWith('libsql://')
+        ? currentUrl.split('?')[0]
+        : currentUrl
+      : null
   };
 }
 
 module.exports = {
-  connectDB,
-  disconnectDB,
-  getDatabaseStatus
+  connectDatabase,
+  disconnectDatabase,
+  getDatabaseStatus,
+  getTursoClient
 };
