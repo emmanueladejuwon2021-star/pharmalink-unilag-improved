@@ -1,4 +1,4 @@
-const isValidId = (id) => typeof id === 'string' && id.trim().length > 0;
+const isValidId = (id) => typeof id === 'string' && (/^[0-9a-f]{24}$/i.test(id) || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
 const User = require('../models/User');
 const Follow = require('../models/Follow');
 

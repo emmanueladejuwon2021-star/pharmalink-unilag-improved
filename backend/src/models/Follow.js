@@ -1,3 +1,19 @@
 const { createTursoModel } = require('../db/createTursoModel');
 
-module.exports = createTursoModel('follows');
+const Follow = createTursoModel('follows', {
+  beforeSave: async (doc) => {
+    if (String(doc.follower) === String(doc.following)) {
+      const err = new Error('You cannot follow yourself.');
+      err.name = 'ValidationError';
+      throw err;
+    }
+    const existing = await Follow.findOne({ follower: doc.follower, following: doc.following });
+    if (existing && String(existing._id) !== String(doc._id)) {
+      const err = new Error('Already following this user.');
+      err.code = 11000;
+      throw err;
+    }
+  }
+});
+
+module.exports = Follow;
