@@ -12,13 +12,15 @@ const Post = createTursoModel('posts', {
     if (!Array.isArray(doc.tags)) doc.tags = [];
   },
   methods: {
-    toSafePost() {
+    toSafePost(currentUserId) {
       const obj = typeof this.toObject === 'function' ? this.toObject() : { ...this };
+      const authorId = obj.author && typeof obj.author === 'object' ? obj.author._id : obj.author;
       if (obj.author && typeof obj.author === 'object') {
         const a = { ...obj.author };
         delete a.password;
         obj.author = a;
       }
+      obj.isAuthor = Boolean(currentUserId && authorId && String(authorId) === String(currentUserId));
       return obj;
     }
   }

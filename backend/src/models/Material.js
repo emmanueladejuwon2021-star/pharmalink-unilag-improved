@@ -7,13 +7,15 @@ const Material = createTursoModel('materials', {
     if (doc.isDeleted === undefined) doc.isDeleted = false;
   },
   methods: {
-    toSafeMaterial() {
+    toSafeMaterial(currentUserId) {
       const obj = typeof this.toObject === 'function' ? this.toObject() : { ...this };
+      const uploaderId = obj.uploader && typeof obj.uploader === 'object' ? obj.uploader._id : obj.uploader;
       if (obj.uploader && typeof obj.uploader === 'object') {
         const u = { ...obj.uploader };
         delete u.password;
         obj.uploader = u;
       }
+      obj.isUploader = Boolean(currentUserId && uploaderId && String(uploaderId) === String(currentUserId));
       return obj;
     }
   }
