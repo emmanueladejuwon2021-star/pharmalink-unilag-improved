@@ -126,7 +126,6 @@ export default function MaterialsSection({ user, token }) {
       });
       setMaterials(data.materials || []);
     } catch (err) {
-      console.warn('Materials fetch error, falling back to sample materials:', err);
       setMaterials(getFilteredFallbackMaterials());
     } finally {
       setLoading(false);
