@@ -512,7 +512,7 @@ export default function MaterialsSection({ user, token }) {
                 <label>File URL</label>
                 <input
                   type="text"
-                  placeholder="https://storage.unilag.edu.ng/materials/sample.pdf"
+                  placeholder="https://storage.unilag.edu.ng/materials/CPH401_Revision_Notes.pdf"
                   value={formData.fileUrl}
                   onChange={(e) => setFormData({ ...formData, fileUrl: e.target.value })}
                   data-testid="material-url-input"

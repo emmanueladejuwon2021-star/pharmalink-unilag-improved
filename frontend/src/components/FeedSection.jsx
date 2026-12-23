@@ -147,7 +147,6 @@ export default function FeedSection({ user, token }) {
         setPosts(data.posts || []);
       }
     } catch (err) {
-      console.warn('API feed fetch error, falling back to sample UNILAG posts:', err);
       setPosts(FALLBACK_POSTS);
     } finally {
       setLoading(false);
@@ -195,7 +194,7 @@ export default function FeedSection({ user, token }) {
         createdAt: new Date().toISOString(),
         author: {
           _id: user?._id || 'demo-author',
-          fullName: user?.fullName || 'Demo Student',
+          fullName: user?.fullName || 'Pharmacy Student',
           level: user?.level || '400L',
           department: user?.department || 'CPH',
           verificationStatus: 'verified',
@@ -501,7 +500,7 @@ export default function FeedSection({ user, token }) {
         content,
         createdAt: new Date().toISOString(),
         author: {
-          fullName: user?.fullName || 'Demo Student',
+          fullName: user?.fullName || 'Pharmacy Student',
           level: user?.level || '400L',
           verificationStatus: 'verified'
         },

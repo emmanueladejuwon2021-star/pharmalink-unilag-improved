@@ -486,7 +486,10 @@ export default function App() {
                       <div className="feature-box">
                         <h4>Student Verification</h4>
                         <p>
-                          Current status: <strong>{user.verificationStatus.toUpperCase()}</strong>.
+                          Current status:{' '}
+                          <strong style={{ textTransform: 'capitalize' }}>
+                            {user.verificationStatus}
+                          </strong>.
                           Submit your UNILAG ID card or signed course form for community privileges.
                         </p>
                       </div>

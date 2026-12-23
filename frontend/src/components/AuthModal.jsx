@@ -215,7 +215,7 @@ export default function AuthModal({ onAuthSuccess }) {
       <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
         <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '0.6rem', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
           <Sparkles size={14} color="var(--accent)" />
-          <strong>Testing UI on GitHub Pages?</strong> Instant demo profiles:
+          Want to take a quick look? <strong>Preview the portal:</strong>
         </p>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <button
@@ -224,7 +224,7 @@ export default function AuthModal({ onAuthSuccess }) {
             style={{ flex: 1, minWidth: '140px', background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-main)', fontSize: '0.8rem', padding: '0.55rem 0.6rem' }}
             onClick={() => onAuthSuccess('demo-student-token', {
               _id: 'demo-student-01',
-              fullName: 'Chidi Okafor (Demo Student)',
+              fullName: 'Chidi Okafor',
               email: 'chidi.okafor@live.unilag.edu.ng',
               matricNumber: '190805501',
               level: '400L',
@@ -234,7 +234,7 @@ export default function AuthModal({ onAuthSuccess }) {
             })}
             data-testid="demo-student-btn"
           >
-            Explore as 400L Student
+            400L Student View
           </button>
           <button
             type="button"
@@ -242,7 +242,7 @@ export default function AuthModal({ onAuthSuccess }) {
             style={{ flex: 1, minWidth: '140px', background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-main)', fontSize: '0.8rem', padding: '0.55rem 0.6rem' }}
             onClick={() => onAuthSuccess('demo-admin-token', {
               _id: 'demo-admin-01',
-              fullName: 'PANS Executive (Demo Admin)',
+              fullName: 'PANS Executive',
               email: 'pans.exec@live.unilag.edu.ng',
               matricNumber: '180805599',
               level: '500L',
@@ -252,7 +252,7 @@ export default function AuthModal({ onAuthSuccess }) {
             })}
             data-testid="demo-admin-btn"
           >
-            Explore as PANS Admin
+            PANS Admin View
           </button>
         </div>
       </div>

@@ -109,7 +109,6 @@ export default function AcademicSection({ user, token }) {
       setCurrentSession(sessionRes.session || null);
       setCourses(courseRes.courses || []);
     } catch (err) {
-      console.warn('Academic API error, falling back to sample curriculum:', err);
       setDepartments(FALLBACK_DEPARTMENTS);
       setCurrentSession(FALLBACK_SESSION);
       setCourses(getFilteredFallbackCourses());
