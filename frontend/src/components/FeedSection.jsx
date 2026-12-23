@@ -19,7 +19,6 @@ import {
   Flag
 } from 'lucide-react';
 import ReportModal from './ReportModal';
-import { FALLBACK_POSTS } from '../data/mockFallbackData';
 import {
   fetchFeed,
   createPost,
@@ -108,23 +107,7 @@ export default function FeedSection({ user, token }) {
       setError(null);
 
       if (token && token.startsWith('demo-')) {
-        let current = [...FALLBACK_POSTS];
-        if (selectedLevel !== 'All Levels') {
-          current = current.filter((p) => p.level === selectedLevel || p.level === 'All Levels');
-        }
-        if (selectedCategory !== 'All') {
-          current = current.filter((p) => p.category === selectedCategory);
-        }
-        if (selectedDept !== 'all') {
-          current = current.filter((p) => p.department === selectedDept);
-        }
-        if (searchQuery.trim()) {
-          const q = searchQuery.toLowerCase();
-          current = current.filter(
-            (p) => p.title?.toLowerCase().includes(q) || p.content?.toLowerCase().includes(q)
-          );
-        }
-        setPosts(current);
+        setPosts([]);
         return;
       }
 
@@ -142,12 +125,14 @@ export default function FeedSection({ user, token }) {
           department: selectedDept !== 'all' ? selectedDept : undefined,
           search: searchQuery.trim() || undefined,
           tag: activeTag || undefined,
-          sort: sortBy
+          sort: sortBy,
+          feed: activeView === 'following' ? 'following' : undefined
         });
         setPosts(data.posts || []);
       }
     } catch (err) {
-      setPosts(FALLBACK_POSTS);
+      setPosts([]);
+      setError(err.message || 'Unable to load posts right now. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -595,50 +580,69 @@ export default function FeedSection({ user, token }) {
   return (
     <div className="card" data-testid="feed-section">
       {/* Feed Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
         <div>
-          <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '2px' }}>
             <MessageSquare size={20} color="var(--primary)" />
-            Social Feed & Academic Discussions
+            Home
           </h2>
           <p className="card-subtitle" style={{ marginBottom: 0 }}>
-            Real-time peer discussions, course guides, exam tips, and official announcements across UNILAG Pharmacy.
+            Live discussions, study tips, and faculty updates.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          {/* Feed view switcher */}
-          <div style={{ display: 'flex', background: '#f1f5f9', borderRadius: '6px', padding: '2px' }}>
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+          {/* X-style feed view switcher */}
+          <div style={{ display: 'flex', background: '#f1f5f9', borderRadius: '999px', padding: '3px' }}>
             <button
               onClick={() => setActiveView('feed')}
               style={{
                 background: activeView === 'feed' ? '#fff' : 'none',
                 border: 'none',
-                padding: '6px 12px',
-                borderRadius: '4px',
-                fontSize: '11px',
-                fontWeight: activeView === 'feed' ? 600 : 400,
+                padding: '6px 14px',
+                borderRadius: '999px',
+                fontSize: '12px',
+                fontWeight: activeView === 'feed' ? 600 : 500,
                 cursor: 'pointer',
-                color: activeView === 'feed' ? 'var(--primary)' : 'var(--text-muted)'
+                color: activeView === 'feed' ? 'var(--primary)' : 'var(--text-muted)',
+                whiteSpace: 'nowrap'
               }}
               data-testid="tab-all-posts"
             >
-              All Posts
+              For You
+            </button>
+            <button
+              onClick={() => setActiveView('following')}
+              style={{
+                background: activeView === 'following' ? '#fff' : 'none',
+                border: 'none',
+                padding: '6px 14px',
+                borderRadius: '999px',
+                fontSize: '12px',
+                fontWeight: activeView === 'following' ? 600 : 500,
+                cursor: 'pointer',
+                color: activeView === 'following' ? 'var(--primary)' : 'var(--text-muted)',
+                whiteSpace: 'nowrap'
+              }}
+              data-testid="tab-following"
+            >
+              Following
             </button>
             <button
               onClick={() => setActiveView('bookmarks')}
               style={{
                 background: activeView === 'bookmarks' ? '#fff' : 'none',
                 border: 'none',
-                padding: '6px 12px',
-                borderRadius: '4px',
-                fontSize: '11px',
-                fontWeight: activeView === 'bookmarks' ? 600 : 400,
+                padding: '6px 14px',
+                borderRadius: '999px',
+                fontSize: '12px',
+                fontWeight: activeView === 'bookmarks' ? 600 : 500,
                 cursor: 'pointer',
                 color: activeView === 'bookmarks' ? 'var(--primary)' : 'var(--text-muted)',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '4px'
+                gap: '4px',
+                whiteSpace: 'nowrap'
               }}
               data-testid="tab-bookmarks"
             >
@@ -647,19 +651,75 @@ export default function FeedSection({ user, token }) {
             </button>
           </div>
 
-          {isVerified && activeView === 'feed' && (
+          {isVerified && activeView !== 'bookmarks' && (
             <button
               onClick={() => setCreatorOpen(!creatorOpen)}
               className="submit-button"
-              style={{ padding: '8px 16px', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}
+              style={{ padding: '7px 14px', margin: 0, display: 'flex', alignItems: 'center', gap: '6px', borderRadius: '999px', whiteSpace: 'nowrap' }}
               data-testid="create-post-btn"
             >
-              <Send size={14} />
-              {creatorOpen ? 'Close Creator' : 'Create Post'}
+              <Send size={13} />
+              {creatorOpen ? 'Hide options' : 'Post'}
             </button>
           )}
         </div>
       </div>
+
+      {/* Inline X-style Quick Composer */}
+      {isVerified && activeView !== 'bookmarks' && !creatorOpen && (
+        <form
+          onSubmit={handleCreatePost}
+          style={{
+            display: 'flex',
+            gap: '10px',
+            alignItems: 'flex-start',
+            border: '1px solid var(--border)',
+            borderRadius: '12px',
+            padding: '12px',
+            marginBottom: '16px',
+            background: '#fff'
+          }}
+        >
+          <span className="user-avatar" style={{ width: '36px', height: '36px', fontSize: '13px', marginTop: '2px' }}>
+            {getInitials(user?.fullName)}
+          </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <textarea
+              rows={2}
+              placeholder="What's happening in Pharmacy today?"
+              value={postForm.content}
+              onChange={(e) => setPostForm({ ...postForm, content: e.target.value })}
+              style={{
+                width: '100%',
+                border: 'none',
+                outline: 'none',
+                resize: 'none',
+                fontSize: '14px',
+                fontFamily: 'inherit',
+                background: 'transparent',
+                color: 'var(--text-main)'
+              }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '8px', marginTop: '4px' }}>
+              <button
+                type="button"
+                onClick={() => setCreatorOpen(true)}
+                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '12px', cursor: 'pointer', padding: '2px 6px' }}
+              >
+                + Add title, course or tags
+              </button>
+              <button
+                type="submit"
+                disabled={publishing || !postForm.content.trim()}
+                className="btn-primary"
+                style={{ borderRadius: '999px', padding: '6px 16px', fontSize: '13px' }}
+              >
+                {publishing ? 'Posting...' : 'Post'}
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
 
       {/* Messages */}
       {error && (

@@ -1,3 +1,5 @@
+import { parseJsonResponse } from './http';
+
 const API_BASE = '/api';
 
 export async function fetchFeed(token, filters = {}) {
@@ -14,11 +16,7 @@ export async function fetchFeed(token, filters = {}) {
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch social feed');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch social feed');
 }
 
 export async function fetchPostById(token, id) {
