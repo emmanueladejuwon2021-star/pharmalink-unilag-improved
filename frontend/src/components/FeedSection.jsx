@@ -73,6 +73,7 @@ export default function FeedSection({ user, token }) {
 
   // Creator state
   const [creatorOpen, setCreatorOpen] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [postForm, setPostForm] = useState({
     title: '',
@@ -855,7 +856,7 @@ export default function FeedSection({ user, token }) {
                   placeholder="Additional tags separated by commas"
                   value={postForm.tags}
                   onChange={(e) => setPostForm({ ...postForm, tags: e.target.value })}
-                  style={{ padding: '6px 10px', fontSize: '12px', borderRadius: '4px', border: '1px solid var(--border)', width: '220px' }}
+                  style={{ padding: '6px 10px', fontSize: '12px', borderRadius: '4px', border: '1px solid var(--border)', flex: '1 1 180px', maxWidth: '100%', minWidth: 0 }}
                   data-testid="post-tags-input"
                 />
 
@@ -899,64 +900,74 @@ export default function FeedSection({ user, token }) {
       {activeView === 'feed' && (
         <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px solid var(--border)', marginBottom: '16px' }} data-testid="feed-filters-toolbar">
           {/* Search bar */}
-          <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
-            <div style={{ position: 'relative', flex: 1 }}>
-              <Search size={14} style={{ position: 'absolute', left: '8px', top: '9px', color: 'var(--text-muted)' }} />
+          <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ position: 'relative', flex: '1 1 180px', minWidth: 0 }}>
+              <Search size={14} style={{ position: 'absolute', left: '10px', top: '9px', color: 'var(--text-muted)' }} />
               <input
                 type="text"
-                placeholder="Search feed by keywords, topics, or course codes..."
+                placeholder="Search posts..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                style={{ width: '100%', padding: '6px 8px 6px 28px', borderRadius: '4px', border: '1px solid var(--border)', fontSize: '12px' }}
+                style={{ width: '100%', padding: '6px 10px 6px 30px', borderRadius: '999px', border: '1px solid var(--border)', fontSize: '12px' }}
                 data-testid="feed-search-input"
               />
             </div>
             <button
               type="submit"
-              className="submit-button"
-              style={{ padding: '6px 14px', margin: 0, fontSize: '12px' }}
+              className="btn-primary"
+              style={{ padding: '6px 14px', fontSize: '12px', borderRadius: '999px' }}
               data-testid="feed-search-btn"
             >
               Search
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              className="btn-secondary"
+              style={{ padding: '6px 12px', fontSize: '12px', borderRadius: '999px' }}
+            >
+              <Filter size={13} />
+              {showFilters ? 'Hide filters' : 'Filters'}
             </button>
             {activeTag && (
               <button
                 type="button"
                 onClick={() => setActiveTag('')}
-                style={{ padding: '6px 10px', fontSize: '11px', background: '#e0e7ff', color: '#3730a3', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
+                style={{ padding: '6px 10px', fontSize: '11px', background: '#e0e7ff', color: '#3730a3', border: 'none', borderRadius: '999px', cursor: 'pointer' }}
               >
                 #{activeTag} &times;
               </button>
             )}
           </form>
 
-          {/* Level pills & Department dropdown */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-              {AUDIENCE_LEVELS.map((lvl) => (
-                <button
-                  key={lvl}
-                  onClick={() => setSelectedLevel(lvl)}
-                  className={`auth-tab-btn ${selectedLevel === lvl ? 'active' : ''}`}
-                  style={{ padding: '4px 10px', fontSize: '11px' }}
-                  data-testid={`filter-level-${lvl}`}
-                >
-                  {lvl}
-                </button>
-              ))}
-            </div>
-
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                style={{ padding: '4px 8px', fontSize: '11px', borderRadius: '4px', border: '1px solid var(--border)' }}
-                data-testid="filter-category-select"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+          {/* Collapsible Level pills & Department/Category dropdowns */}
+          {showFilters && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--border)' }}>
+              <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                {AUDIENCE_LEVELS.map((lvl) => (
+                  <button
+                    key={lvl}
+                    onClick={() => setSelectedLevel(lvl)}
+                    className={`auth-tab-btn ${selectedLevel === lvl ? 'active' : ''}`}
+                    style={{ padding: '4px 10px', fontSize: '11px', whiteSpace: 'nowrap' }}
+                    data-testid={`filter-level-${lvl}`}
+                  >
+                    {lvl}
+                  </button>
                 ))}
-              </select>
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  style={{ padding: '4px 8px', fontSize: '11px', borderRadius: '6px', border: '1px solid var(--border)', maxWidth: '100%' }}
+                  data-testid="filter-category-select"
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
 
               <select
                 value={selectedDept}
@@ -980,6 +991,7 @@ export default function FeedSection({ user, token }) {
               </select>
             </div>
           </div>
+          )}
         </div>
       )}
 

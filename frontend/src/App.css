@@ -810,3 +810,42 @@
     display: none;
   }
 }
+
+/* Global responsiveness & anti-overflow safety net */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.app-body,
+.main-content,
+.card {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.card input,
+.card select,
+.card textarea {
+  max-width: 100%;
+}
+
+@media (max-width: 768px) {
+  .card {
+    padding: 14px;
+    border-radius: 10px;
+  }
+
+  .app-header {
+    padding: 10px 12px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+}
