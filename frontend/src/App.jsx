@@ -41,6 +41,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(() => localStorage.getItem('pharmalink_token') || null);
   const [activeView, setActiveView] = useState('feed'); // 'feed' | 'verification' | 'levels' | 'profile' | 'vault' | 'pans' | 'admin'
+  const [vaultTab, setVaultTab] = useState('materials'); // 'materials' | 'courses'
 
   // Modals
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -409,17 +410,84 @@ export default function App() {
               {/* Academic Structure Section (EPIC-004) */}
               {activeView === 'levels' && <AcademicSection user={user} token={token} />}
 
-              {/* User Profile & Student Directory (EPIC-005) */}
+              {/* User Profile, Student Directory & Verification */}
               {activeView === 'profile' && (
-                <ProfileSection
-                  user={user}
-                  token={token}
-                  onProfileUpdated={(updatedUser) => setUser(updatedUser)}
-                />
+                <div>
+                  <ProfileSection
+                    user={user}
+                    token={token}
+                    onProfileUpdated={(updatedUser) => setUser(updatedUser)}
+                  />
+                  <div style={{ marginTop: '16px' }}>
+                    <VerificationSection
+                      user={user}
+                      token={token}
+                      onStatusUpdated={handleStatusUpdated}
+                    />
+                  </div>
+                </div>
               )}
 
-              {/* Materials Vault Section (EPIC-011 & EPIC-012) */}
-              {activeView === 'vault' && <MaterialsSection user={user} token={token} />}
+              {/* Vault: Materials & Courses (decluttered with tabs) */}
+              {activeView === 'vault' && (
+                <div>
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      background: '#f1f5f9',
+                      borderRadius: '999px',
+                      padding: '3px',
+                      marginBottom: '14px'
+                    }}
+                    role="tablist"
+                    aria-label="Vault sections"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={vaultTab === 'materials'}
+                      onClick={() => setVaultTab('materials')}
+                      style={{
+                        background: vaultTab === 'materials' ? '#fff' : 'none',
+                        border: 'none',
+                        padding: '7px 16px',
+                        borderRadius: '999px',
+                        fontSize: '13px',
+                        fontWeight: vaultTab === 'materials' ? 600 : 500,
+                        cursor: 'pointer',
+                        color: vaultTab === 'materials' ? 'var(--primary)' : 'var(--text-muted)',
+                        whiteSpace: 'nowrap'
+                      }}
+                    >
+                      Materials
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={vaultTab === 'courses'}
+                      onClick={() => setVaultTab('courses')}
+                      style={{
+                        background: vaultTab === 'courses' ? '#fff' : 'none',
+                        border: 'none',
+                        padding: '7px 16px',
+                        borderRadius: '999px',
+                        fontSize: '13px',
+                        fontWeight: vaultTab === 'courses' ? 600 : 500,
+                        cursor: 'pointer',
+                        color: vaultTab === 'courses' ? 'var(--primary)' : 'var(--text-muted)',
+                        whiteSpace: 'nowrap'
+                      }}
+                    >
+                      Courses
+                    </button>
+                  </div>
+                  {vaultTab === 'materials' ? (
+                    <MaterialsSection user={user} token={token} />
+                  ) : (
+                    <AcademicSection user={user} token={token} />
+                  )}
+                </div>
+              )}
 
               {/* Official PANS Announcements Section (EPIC-015) */}
               {activeView === 'pans' && <AnnouncementsSection user={user} token={token} />}
@@ -433,20 +501,12 @@ export default function App() {
               {/* Admin Console & Verification Queue (EPIC-016 & EPIC-017) */}
               {activeView === 'admin' && isStaff && <AdminConsole token={token} currentUser={user} />}
 
-              {/* Feed & Default Dashboard View (EPIC-006 & EPIC-007) */}
+              {/* Clean Home Feed View */}
               {activeView === 'feed' && (
                 <div>
                   <FeedSection user={user} token={token} />
 
-                  <VerificationSection
-                    user={user}
-                    token={token}
-                    onStatusUpdated={handleStatusUpdated}
-                  />
-
-                  <AcademicSection user={user} token={token} />
-
-                  <div className="card" data-testid="authenticated-dashboard">
+                  <div className="card" data-testid="authenticated-dashboard" style={{ marginTop: '16px' }}>
                     <h2 className="card-title">Welcome back, {user.fullName}!</h2>
                     <p className="card-subtitle">
                       Academic Level: <strong>{user.level}</strong> &bull; Verification Status:{' '}
