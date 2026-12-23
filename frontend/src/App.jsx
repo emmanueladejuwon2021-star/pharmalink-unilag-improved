@@ -217,52 +217,44 @@ export default function App() {
                 data-testid="user-session-badge"
                 style={{ cursor: 'pointer' }}
                 onClick={() => setActiveView('profile')}
-                title="Click to view Profile & Student Directory"
+                title="View profile"
               >
-                <UserIcon size={14} />
-                <span>
-                  <strong>{user.fullName}</strong> ({user.level})
+                <span className="user-avatar" aria-hidden="true">
+                  {(user.fullName || 'U').charAt(0).toUpperCase()}
+                </span>
+                <span className="user-pill-name">
+                  <strong>{(user.fullName || '').replace(/\s*\(Demo Student\)\s*/i, '')}</strong>
+                  <span className="user-pill-level">{user.level}</span>
                 </span>
                 {user.verificationStatus === 'verified' && (
                   <span
                     title="Verified Pharmacy Student"
-                    style={{ display: 'inline-flex', alignItems: 'center' }}
+                    style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}
                   >
                     <CheckCircle2 size={13} color="var(--success)" />
                   </span>
                 )}
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleLogout();
-                  }}
-                  className="logout-btn"
-                  title="Sign Out"
-                >
-                  <LogOut size={13} />
-                </button>
               </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="signout-btn"
+                title="Sign Out"
+                aria-label="Sign Out"
+              >
+                <LogOut size={15} />
+                <span className="signout-label">Sign out</span>
+              </button>
             </>
           ) : null}
-
-          {health.status === 'online' ? (
-            <span className="status-pill online" data-testid="api-status-online">
-              <span className="indicator-dot"></span>
-              Core API Connected
-            </span>
-          ) : (
-            <span className="status-pill offline" data-testid="api-status-offline">
-              <span className="indicator-dot"></span>
-              {health.loading ? 'Connecting API...' : 'API Detached'}
-            </span>
-          )}
         </div>
       </header>
 
       {/* Main Body */}
       <div className="app-body">
         {/* Sidebar */}
-        <aside className="sidebar">
+        <aside className="sidebar" aria-label="Primary navigation">
+          <div className="nav-group-label">Main</div>
           <a
             href="#feed"
             className={`nav-link ${activeView === 'feed' ? 'active' : ''}`}
@@ -273,43 +265,7 @@ export default function App() {
             data-testid="nav-feed"
           >
             <Compass />
-            <span>Social Feed</span>
-          </a>
-          <a
-            href="#verification"
-            className={`nav-link ${activeView === 'verification' ? 'active' : ''}`}
-            onClick={(e) => {
-              e.preventDefault();
-              setActiveView('verification');
-            }}
-            data-testid="nav-verification"
-          >
-            <ShieldCheck />
-            <span>Student Verification</span>
-          </a>
-          <a
-            href="#levels"
-            className={`nav-link ${activeView === 'levels' ? 'active' : ''}`}
-            onClick={(e) => {
-              e.preventDefault();
-              setActiveView('levels');
-            }}
-            data-testid="nav-levels"
-          >
-            <GraduationCap />
-            <span>Levels & Courses</span>
-          </a>
-          <a
-            href="#profile"
-            className={`nav-link ${activeView === 'profile' ? 'active' : ''}`}
-            onClick={(e) => {
-              e.preventDefault();
-              setActiveView('profile');
-            }}
-            data-testid="nav-profile"
-          >
-            <UserIcon />
-            <span>Student Profile</span>
+            <span>Home</span>
           </a>
           <a
             href="#vault"
@@ -321,7 +277,19 @@ export default function App() {
             data-testid="nav-vault"
           >
             <BookOpen />
-            <span>Materials Vault</span>
+            <span>Vault</span>
+          </a>
+          <a
+            href="#levels"
+            className={`nav-link ${activeView === 'levels' ? 'active' : ''}`}
+            onClick={(e) => {
+              e.preventDefault();
+              setActiveView('levels');
+            }}
+            data-testid="nav-levels"
+          >
+            <GraduationCap />
+            <span>Courses</span>
           </a>
           <a
             href="#pans"
@@ -333,7 +301,22 @@ export default function App() {
             data-testid="nav-pans"
           >
             <Bell />
-            <span>PANS Official</span>
+            <span>PANS</span>
+          </a>
+
+          <div className="nav-divider" />
+          <div className="nav-group-label">Study & Rank</div>
+          <a
+            href="#quizzes"
+            className={`nav-link ${activeView === 'quizzes' ? 'active' : ''}`}
+            onClick={(e) => {
+              e.preventDefault();
+              setActiveView('quizzes');
+            }}
+            data-testid="nav-quizzes"
+          >
+            <Layers />
+            <span>Quizzes</span>
           </a>
           <a
             href="#leaderboards"
@@ -347,6 +330,33 @@ export default function App() {
             <Trophy />
             <span>Leaderboards</span>
           </a>
+
+          <div className="nav-divider" />
+          <div className="nav-group-label">Account</div>
+          <a
+            href="#profile"
+            className={`nav-link ${activeView === 'profile' ? 'active' : ''}`}
+            onClick={(e) => {
+              e.preventDefault();
+              setActiveView('profile');
+            }}
+            data-testid="nav-profile"
+          >
+            <UserIcon />
+            <span>Profile</span>
+          </a>
+          <a
+            href="#verification"
+            className={`nav-link ${activeView === 'verification' ? 'active' : ''}`}
+            onClick={(e) => {
+              e.preventDefault();
+              setActiveView('verification');
+            }}
+            data-testid="nav-verification"
+          >
+            <ShieldCheck />
+            <span>Verify</span>
+          </a>
           {isStaff && (
             <a
               href="#admin"
@@ -359,21 +369,9 @@ export default function App() {
               style={{ color: 'var(--accent, #eab308)' }}
             >
               <ShieldAlert />
-              <span>Admin Console</span>
+              <span>Admin</span>
             </a>
           )}
-          <a
-            href="#quizzes"
-            className={`nav-link ${activeView === 'quizzes' ? 'active' : ''}`}
-            onClick={(e) => {
-              e.preventDefault();
-              setActiveView('quizzes');
-            }}
-            data-testid="nav-quizzes"
-          >
-            <Layers />
-            <span>Daily Dose Quizzes</span>
-          </a>
           <a
             href="#support"
             className="nav-link"
@@ -384,7 +382,7 @@ export default function App() {
             }}
           >
             <HelpCircle />
-            <span>Help & Guidelines</span>
+            <span>Help</span>
           </a>
         </aside>
 
@@ -597,6 +595,18 @@ export default function App() {
         >
           Help & Support
         </button>
+        {' · '}
+        {health.status === 'online' ? (
+          <span className="status-pill online footer-status" data-testid="api-status-online">
+            <span className="indicator-dot"></span>
+            Core API Connected
+          </span>
+        ) : (
+          <span className="status-pill offline footer-status" data-testid="api-status-offline">
+            <span className="indicator-dot"></span>
+            {health.loading ? 'Connecting API...' : 'API Detached'}
+          </span>
+        )}
       </footer>
     </div>
   );
