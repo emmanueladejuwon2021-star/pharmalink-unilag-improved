@@ -3,7 +3,7 @@ const { createTursoModel } = require('../db/createTursoModel');
 const Follow = createTursoModel('follows', {
   beforeSave: async (doc) => {
     if (String(doc.follower) === String(doc.following)) {
-      const err = new Error('You cannot follow yourself.');
+      const err = new Error('A student cannot follow themselves.');
       err.name = 'ValidationError';
       throw err;
     }
