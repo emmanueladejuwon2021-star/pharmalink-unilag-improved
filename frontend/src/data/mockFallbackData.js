@@ -11,7 +11,7 @@ export const FALLBACK_DEPARTMENTS = [
 
 export const FALLBACK_SESSION = {
   _id: 'sess-current',
-  name: '2024/2025',
+  name: '2026/2027',
   currentSemester: 'First Semester',
   isCurrent: true
 };
@@ -252,7 +252,7 @@ export const FALLBACK_MATERIALS = [
     level: '400L',
     semester: 'First Semester',
     materialType: 'Lecture Note',
-    academicSession: '2024/2025',
+    academicSession: '2026/2027',
     fileUrl: 'https://storage.unilag.edu.ng/materials/cph401_kinetics.pdf',
     fileName: 'CPH401_Kinetics_Notes.pdf',
     downloadsCount: 42,
@@ -274,7 +274,7 @@ export const FALLBACK_MATERIALS = [
     level: '300L',
     semester: 'First Semester',
     materialType: 'Summary Sheet',
-    academicSession: '2024/2025',
+    academicSession: '2026/2027',
     fileUrl: 'https://storage.unilag.edu.ng/materials/pch301_sar.pdf',
     fileName: 'PCH301_SAR_Guide.pdf',
     downloadsCount: 56,
@@ -296,7 +296,7 @@ export const FALLBACK_MATERIALS = [
     level: '200L',
     semester: 'First Semester',
     materialType: 'Past Question',
-    academicSession: '2024/2025',
+    academicSession: '2026/2027',
     fileUrl: 'https://storage.unilag.edu.ng/materials/pct201_past_questions.pdf',
     fileName: 'PCT201_Past_Questions_2018_2023.pdf',
     downloadsCount: 88,
@@ -318,7 +318,7 @@ export const FALLBACK_MATERIALS = [
     level: '300L',
     semester: 'First Semester',
     materialType: 'Lab Resource',
-    academicSession: '2024/2025',
+    academicSession: '2026/2027',
     fileUrl: 'https://storage.unilag.edu.ng/materials/pcg301_lab_guide.pdf',
     fileName: 'PCG301_Lab_Manual.pdf',
     downloadsCount: 37,
@@ -419,7 +419,7 @@ export const FALLBACK_VERIFICATIONS = [
 export const FALLBACK_USERS = [
   {
     _id: 'user-demo-admin',
-    fullName: 'PANS Executive (Demo Admin)',
+    fullName: 'PANS Executive',
     matricNumber: '180805599',
     email: 'pans.exec@live.unilag.edu.ng',
     level: '500L',
@@ -430,7 +430,7 @@ export const FALLBACK_USERS = [
   },
   {
     _id: 'user-demo-student',
-    fullName: 'Chidi Okafor (Demo Student)',
+    fullName: 'Chidi Okafor',
     matricNumber: '190805501',
     email: 'chidi.okafor@live.unilag.edu.ng',
     level: '400L',
