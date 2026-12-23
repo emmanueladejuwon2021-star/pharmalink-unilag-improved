@@ -1,3 +1,5 @@
+import { parseJsonResponse } from './http';
+
 const API_BASE = '/api';
 
 function getAuthHeaders(token) {
@@ -11,9 +13,7 @@ export async function fetchMyGamification({ token } = {}) {
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to load points and badges');
-  return data;
+  return parseJsonResponse(res, 'Failed to load points and badges');
 }
 
 export async function fetchLeaderboard({ period = 'all-time', level = '', limit = 20, token } = {}) {
@@ -26,7 +26,5 @@ export async function fetchLeaderboard({ period = 'all-time', level = '', limit 
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to load leaderboard');
-  return data;
+  return parseJsonResponse(res, 'Failed to load leaderboard');
 }

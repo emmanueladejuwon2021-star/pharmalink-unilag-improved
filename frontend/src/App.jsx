@@ -374,7 +374,15 @@ export default function App() {
             <Layers />
             <span>Daily Dose Quizzes</span>
           </a>
-          <a href="#support" className="nav-link" data-testid="nav-support">
+          <a
+            href="#support"
+            className="nav-link"
+            data-testid="nav-support"
+            onClick={(e) => {
+              e.preventDefault();
+              setIsSupportOpen(true);
+            }}
+          >
             <HelpCircle />
             <span>Help & Guidelines</span>
           </a>

@@ -1,3 +1,5 @@
+import { parseJsonResponse } from './http';
+
 const API_BASE = '/api';
 
 function getAuthHeaders(token) {
@@ -11,9 +13,7 @@ export async function fetchActiveQuests({ token } = {}) {
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to fetch quests');
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch quests');
 }
 
 export async function fetchCompletedQuests({ token } = {}) {
@@ -21,9 +21,7 @@ export async function fetchCompletedQuests({ token } = {}) {
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to fetch completed quests');
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch completed quests');
 }
 
 export async function submitQuestAttempt(questId, answers, { token } = {}) {
@@ -32,7 +30,5 @@ export async function submitQuestAttempt(questId, answers, { token } = {}) {
     headers: getAuthHeaders(token),
     body: JSON.stringify({ answers })
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to submit quest attempt');
-  return data;
+  return parseJsonResponse(res, 'Failed to submit quest attempt');
 }

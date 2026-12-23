@@ -151,7 +151,7 @@ export default function QuizQuestsSection({ user, token }) {
         <div data-testid="daily-quiz-panel">
           {!quizData?.quizzes?.length ? (
             <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>
-              No Daily Dose quiz is published for today ({quizData?.dateKey}). Check back soon!
+              No Daily Dose quiz is published for today{quizData?.dateKey ? ` (${quizData.dateKey})` : ''}. Check back soon!
             </p>
           ) : (
             quizData.quizzes.map((quiz) => (

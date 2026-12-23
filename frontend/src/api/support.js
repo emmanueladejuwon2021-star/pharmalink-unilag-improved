@@ -1,3 +1,5 @@
+import { parseJsonResponse } from './http';
+
 const API_BASE = '/api';
 
 function getAuthHeaders(token) {
@@ -17,9 +19,7 @@ export async function fetchFaqs({ q, category, all = false, token } = {}) {
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to fetch FAQs');
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch FAQs');
 }
 
 export async function createFaq(payload, { token } = {}) {
@@ -28,9 +28,7 @@ export async function createFaq(payload, { token } = {}) {
     headers: getAuthHeaders(token),
     body: JSON.stringify(payload)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to create FAQ');
-  return data;
+  return parseJsonResponse(res, 'Failed to create FAQ');
 }
 
 export async function updateFaq(id, payload, { token } = {}) {
@@ -39,9 +37,7 @@ export async function updateFaq(id, payload, { token } = {}) {
     headers: getAuthHeaders(token),
     body: JSON.stringify(payload)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to update FAQ');
-  return data;
+  return parseJsonResponse(res, 'Failed to update FAQ');
 }
 
 export async function deleteFaq(id, { token } = {}) {
@@ -49,9 +45,7 @@ export async function deleteFaq(id, { token } = {}) {
     method: 'DELETE',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to delete FAQ');
-  return data;
+  return parseJsonResponse(res, 'Failed to delete FAQ');
 }
 
 // ---- Tickets ----
@@ -61,9 +55,7 @@ export async function createSupportTicket(payload, { token } = {}) {
     headers: getAuthHeaders(token),
     body: JSON.stringify(payload)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to submit support ticket');
-  return data;
+  return parseJsonResponse(res, 'Failed to submit support ticket');
 }
 
 export async function fetchSupportTickets({ status, mine = false, token } = {}) {
@@ -75,9 +67,7 @@ export async function fetchSupportTickets({ status, mine = false, token } = {}) 
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to fetch support tickets');
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch support tickets');
 }
 
 export async function updateSupportTicket(id, payload, { token } = {}) {
@@ -86,9 +76,7 @@ export async function updateSupportTicket(id, payload, { token } = {}) {
     headers: getAuthHeaders(token),
     body: JSON.stringify(payload)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to update support ticket');
-  return data;
+  return parseJsonResponse(res, 'Failed to update support ticket');
 }
 
 // ---- Feedback ----
@@ -98,9 +86,7 @@ export async function submitFeedback(payload, { token } = {}) {
     headers: getAuthHeaders(token),
     body: JSON.stringify(payload)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to submit feedback');
-  return data;
+  return parseJsonResponse(res, 'Failed to submit feedback');
 }
 
 export async function fetchFeedback({ status, type, token } = {}) {
@@ -112,9 +98,7 @@ export async function fetchFeedback({ status, type, token } = {}) {
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to fetch feedback');
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch feedback');
 }
 
 export async function updateFeedback(id, payload, { token } = {}) {
@@ -123,7 +107,5 @@ export async function updateFeedback(id, payload, { token } = {}) {
     headers: getAuthHeaders(token),
     body: JSON.stringify(payload)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to update feedback');
-  return data;
+  return parseJsonResponse(res, 'Failed to update feedback');
 }

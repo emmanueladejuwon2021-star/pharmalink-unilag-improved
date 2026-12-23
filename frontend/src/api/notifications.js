@@ -1,3 +1,5 @@
+import { parseJsonResponse } from './http';
+
 const API_BASE = '/api';
 
 function getAuthHeaders(token) {
@@ -11,9 +13,7 @@ export async function fetchNotifications({ page = 1, limit = 20, token } = {}) {
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to fetch notifications');
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch notifications');
 }
 
 export async function fetchUnreadCount({ token } = {}) {
@@ -21,9 +21,7 @@ export async function fetchUnreadCount({ token } = {}) {
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to fetch unread count');
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch unread count');
 }
 
 export async function markNotificationAsRead(id, { token } = {}) {
@@ -31,9 +29,7 @@ export async function markNotificationAsRead(id, { token } = {}) {
     method: 'PATCH',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to mark notification as read');
-  return data;
+  return parseJsonResponse(res, 'Failed to mark notification as read');
 }
 
 export async function markAllNotificationsAsRead({ token } = {}) {
@@ -41,7 +37,5 @@ export async function markAllNotificationsAsRead({ token } = {}) {
     method: 'POST',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to mark all as read');
-  return data;
+  return parseJsonResponse(res, 'Failed to mark all as read');
 }

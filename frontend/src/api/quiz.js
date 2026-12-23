@@ -1,3 +1,5 @@
+import { parseJsonResponse } from './http';
+
 const API_BASE = '/api';
 
 function getAuthHeaders(token) {
@@ -11,9 +13,7 @@ export async function fetchTodayQuiz({ token } = {}) {
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || "Failed to fetch today's quiz");
-  return data;
+  return parseJsonResponse(res, "Failed to fetch today's quiz");
 }
 
 export async function submitQuizAttempt(quizId, answers, { token } = {}) {
@@ -22,9 +22,7 @@ export async function submitQuizAttempt(quizId, answers, { token } = {}) {
     headers: getAuthHeaders(token),
     body: JSON.stringify({ answers })
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to submit quiz attempt');
-  return data;
+  return parseJsonResponse(res, 'Failed to submit quiz attempt');
 }
 
 export async function fetchQuizStreak({ token } = {}) {
@@ -32,9 +30,7 @@ export async function fetchQuizStreak({ token } = {}) {
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to fetch quiz streak');
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch quiz streak');
 }
 
 export async function fetchQuizHistory({ token } = {}) {
@@ -42,7 +38,5 @@ export async function fetchQuizHistory({ token } = {}) {
     method: 'GET',
     headers: getAuthHeaders(token)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Failed to fetch quiz history');
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch quiz history');
 }
