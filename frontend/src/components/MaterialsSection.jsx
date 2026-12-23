@@ -310,7 +310,7 @@ export default function MaterialsSection({ user, token }) {
         <div>
           <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <BookOpen size={20} color="var(--primary)" />
-            Materials Vault & Academic Repository (EPIC-011 & EPIC-012)
+            Materials Vault & Academic Repository
           </h2>
           <p className="card-subtitle" style={{ marginBottom: 0 }}>
             Curated lecture notes, past questions, lab resources, and summary sheets for UNILAG Pharmacy.

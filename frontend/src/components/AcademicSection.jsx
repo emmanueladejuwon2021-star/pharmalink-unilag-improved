@@ -220,7 +220,7 @@ export default function AcademicSection({ user, token }) {
         <div>
           <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <GraduationCap size={20} color="var(--primary)" />
-            Academic Structure & Session Management (EPIC-004)
+            Courses & Academic Sessions
           </h2>
           <p className="card-subtitle" style={{ marginBottom: 0 }}>
             UNILAG Faculty of Pharmacy: 5 Specialized Departments, Levels 200L–500L, and Accredited Curricula.

@@ -463,28 +463,28 @@ export default function App() {
 
                     <div className="feature-grid">
                       <div className="feature-box">
-                        <h4>PANS Announcements (EPIC-015)</h4>
+                        <h4>PANS Announcements</h4>
                         <p>
                           Stay informed with official faculty news, election circulars, and level representative updates.
                         </p>
                       </div>
 
                       <div className="feature-box">
-                        <h4>Global Search & Discovery (EPIC-013)</h4>
+                        <h4>Global Search & Discovery</h4>
                         <p>
                           Instantly find lecture notes, past questions, and fellow pharmacy students across 200L to 500L.
                         </p>
                       </div>
 
                       <div className="feature-box">
-                        <h4>Materials Vault (EPIC-011 & 012)</h4>
+                        <h4>Materials Vault</h4>
                         <p>
                           Access verified pharmacy lecture notes, past questions, lab resources, and summary sheets.
                         </p>
                       </div>
 
                       <div className="feature-box">
-                        <h4>Student Verification (EPIC-003)</h4>
+                        <h4>Student Verification</h4>
                         <p>
                           Current status: <strong>{user.verificationStatus.toUpperCase()}</strong>.
                           Submit your UNILAG ID card or signed course form for community privileges.

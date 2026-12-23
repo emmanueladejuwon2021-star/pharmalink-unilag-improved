@@ -339,7 +339,7 @@ export default function ProfileSection({ user, token, onProfileUpdated }) {
         <div>
           <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <UserIcon size={20} color="var(--primary)" />
-            Student Profiles & Identity (EPIC-005)
+            Student Profile & Directory
           </h2>
           <p className="card-subtitle" style={{ marginBottom: 0 }}>
             Verified pharmacy student identities, academic departments, research interests, and faculty peer directory.
