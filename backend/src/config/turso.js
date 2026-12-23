@@ -27,9 +27,7 @@ function getTursoClient(overrideUrl) {
       : { url }
   );
 
-  if (!overrideUrl) {
-    client = instance;
-  }
+  client = instance;
   return instance;
 }
 
