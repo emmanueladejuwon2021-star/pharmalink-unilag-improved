@@ -41,17 +41,60 @@ class TursoQuery {
     this._sort = null;
     this._skip = 0;
     this._limit = null;
+    this._populates = [];
   }
   sort(spec) { this._sort = spec; return this; }
   skip(n) { this._skip = Number(n) || 0; return this; }
   limit(n) { this._limit = Number(n); return this; }
   select() { return this; }
-  populate() { return this; }
+  populate(field, sel) {
+    if (field && typeof field === 'object') {
+      this._populates.push({ path: field.path, select: field.select || '' });
+    } else if (field) {
+      this._populates.push({ path: field, select: sel || '' });
+    }
+    return this;
+  }
   lean() { return this; }
+  async _applyPopulate(doc) {
+    if (!doc || !this._populates.length) return doc;
+    const TABLE_MAP = {
+      user: 'users',
+      author: 'users',
+      follower: 'users',
+      following: 'users',
+      uploader: 'users',
+      reviewedBy: 'users',
+      actor: 'users',
+      recipient: 'users',
+      reporter: 'users',
+      resolvedBy: 'users',
+      createdBy: 'users',
+      assignedTo: 'users',
+      post: 'posts',
+      comment: 'comments',
+      parentComment: 'comments'
+    };
+    const db = getTursoClient();
+    for (const { path: field } of this._populates) {
+      const refId = doc[field];
+      const table = TABLE_MAP[field];
+      if (!refId || typeof refId !== 'string' || !table) continue;
+      const res = await db.execute({ sql: `SELECT id, data FROM ${table} WHERE id = ?`, args: [refId] });
+      if (res.rows[0]) {
+        const refData = JSON.parse(res.rows[0].data);
+        refData._id = res.rows[0].id;
+        refData.id = res.rows[0].id;
+        delete refData.password;
+        doc[field] = refData;
+      }
+    }
+    return doc;
+  }
   async exec() {
     let rows = await this._factory();
     if (!Array.isArray(rows)) {
-      return rows;
+      return this._applyPopulate(rows);
     }
     if (this._sort && typeof this._sort === 'object') {
       const entries = Object.entries(this._sort);
@@ -67,6 +110,9 @@ class TursoQuery {
     }
     if (this._skip) rows = rows.slice(this._skip);
     if (this._limit !== null && !Number.isNaN(this._limit)) rows = rows.slice(0, this._limit);
+    if (this._populates.length) {
+      for (const r of rows) await this._applyPopulate(r);
+    }
     return rows;
   }
   then(resolve, reject) {
@@ -148,16 +194,36 @@ function createTursoModel(tableName, options = {}) {
     return instance;
   };
   Model.insertMany = Model.create;
+  function setNested(obj, path, value) {
+    const parts = path.split('.');
+    let cur = obj;
+    for (let i = 0; i < parts.length - 1; i++) {
+      if (!cur[parts[i]] || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
+      cur = cur[parts[i]];
+    }
+    cur[parts[parts.length - 1]] = value;
+  }
+
+  function getNested(obj, path) {
+    return path.split('.').reduce((cur, k) => (cur && typeof cur === 'object' ? cur[k] : undefined), obj);
+  }
+
   Model.findByIdAndUpdate = async (id, update = {}, opts = {}) => {
     const existing = await Model.findById(id);
     if (!existing) return null;
     const next = { ...existing.toObject() };
     const patch = update.$set ? { ...update.$set } : { ...update };
     delete patch.$inc;
-    Object.assign(next, patch);
+    for (const [k, v] of Object.entries(patch)) {
+      if (k.includes('.')) setNested(next, k, v);
+      else next[k] = v;
+    }
     if (update.$inc) {
       for (const [k, v] of Object.entries(update.$inc)) {
-        next[k] = (Number(next[k]) || 0) + Number(v);
+        const curVal = k.includes('.') ? getNested(next, k) : next[k];
+        const newVal = (Number(curVal) || 0) + Number(v);
+        if (k.includes('.')) setNested(next, k, newVal);
+        else next[k] = newVal;
       }
     }
     const updated = Model({ ...next, _id: existing._id });

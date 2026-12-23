@@ -8,6 +8,21 @@ const User = createTursoModel('users', {
     if (!user.role) user.role = 'student';
     if (!user.verificationStatus) user.verificationStatus = 'unverified';
     if (user.isSuspended === undefined) user.isSuspended = false;
+    if (!user.stats || typeof user.stats !== 'object') {
+      user.stats = {
+        followersCount: 0,
+        followingCount: 0,
+        postsCount: 0,
+        materialsCount: 0,
+        reputationPoints: 10
+      };
+    } else {
+      user.stats.followersCount = user.stats.followersCount ?? 0;
+      user.stats.followingCount = user.stats.followingCount ?? 0;
+      user.stats.postsCount = user.stats.postsCount ?? 0;
+      user.stats.materialsCount = user.stats.materialsCount ?? 0;
+      user.stats.reputationPoints = user.stats.reputationPoints ?? 10;
+    }
     if (user.password && !String(user.password).startsWith('$2a$') && !String(user.password).startsWith('$2b$')) {
       const salt = await bcrypt.genSalt(10);
       user.password = await bcrypt.hash(String(user.password), salt);
@@ -24,6 +39,13 @@ const User = createTursoModel('users', {
       return obj;
     },
     toPublicProfile() {
+      const stats = this.stats || {
+        followersCount: 0,
+        followingCount: 0,
+        postsCount: 0,
+        materialsCount: 0,
+        reputationPoints: 10
+      };
       return {
         _id: this._id,
         fullName: this.fullName,
@@ -34,8 +56,9 @@ const User = createTursoModel('users', {
         socialLinks: this.socialLinks || {},
         verificationStatus: this.verificationStatus || 'unverified',
         role: this.role || 'student',
-        followersCount: this.followersCount || 0,
-        followingCount: this.followingCount || 0,
+        stats,
+        followersCount: stats.followersCount,
+        followingCount: stats.followingCount,
         createdAt: this.createdAt
       };
     }
