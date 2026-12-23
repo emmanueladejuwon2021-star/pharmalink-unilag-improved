@@ -1,7 +1,6 @@
 require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
 const request = require('supertest');
-const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { connectDatabase, disconnectDatabase } = require('../src/config/database');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const Quiz = require('../src/models/Quiz');
@@ -14,17 +13,14 @@ const { dateKey, previousDateKey } = require('../src/services/quizEngine');
 const { VERIFICATION_STATUS } = require('@pharmalink/shared');
 
 jest.setTimeout(120000);
-let mongoServer;
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  await connectDatabase(':memory:');
 }, 120000);
 
 afterAll(async () => {
-  await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
-});
+  await disconnectDatabase();
+  );
 
 beforeEach(async () => {
   await Promise.all([

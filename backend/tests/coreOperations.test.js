@@ -1,7 +1,6 @@
 require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
 const request = require('supertest');
-const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { connectDatabase, disconnectDatabase } = require('../src/config/database');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const Post = require('../src/models/Post');
@@ -15,8 +14,7 @@ const { generateToken } = require('../src/utils/token');
 jest.setTimeout(180000);
 
 describe('EPIC-013 to EPIC-017 Core Operations & Governance API Suite', () => {
-  let mongoServer;
-  let adminToken;
+    let adminToken;
   let studentToken;
   let unverifiedToken;
   let adminUser;
@@ -26,82 +24,8 @@ describe('EPIC-013 to EPIC-017 Core Operations & Governance API Suite', () => {
   let testMaterial;
 
   beforeAll(async () => {
-    const testDbUri = process.env.MONGODB_TEST_URI || process.env.MONGODB_URI;
-    let connected = false;
-    if (testDbUri) {
-      try {
-        await mongoose.connect(testDbUri, { serverSelectionTimeoutMS: 30000 });
-        connected = true;
-      } catch (err) {
-        console.warn('Remote MongoDB connection failed, falling back to MongoMemoryServer:', err.message);
-      }
-    }
-    if (!connected) {
-      mongoServer = await MongoMemoryServer.create();
-      await mongoose.connect(mongoServer.getUri());
-    }
-
-    const timestamp = Date.now().toString().slice(-6);
-
-    // Fast user creation directly via Mongoose
-    studentUser = await User.create({
-      fullName: `Chioma Adebayo ${timestamp}`,
-      email: `chioma.${timestamp}@live.unilag.edu.ng`,
-      matricNumber: `20040${timestamp.slice(0, 4)}`,
-      level: '300L',
-      password: 'StrongPassword123!',
-      verificationStatus: 'verified',
-      role: 'student'
-    });
-    studentToken = generateToken(studentUser);
-
-    unverifiedUser = await User.create({
-      fullName: `Femi Okafor ${timestamp}`,
-      email: `femi.${timestamp}@live.unilag.edu.ng`,
-      matricNumber: `21040${timestamp.slice(0, 4)}`,
-      level: '200L',
-      password: 'StrongPassword123!',
-      verificationStatus: 'unverified',
-      role: 'student'
-    });
-    unverifiedToken = generateToken(unverifiedUser);
-
-    adminUser = await User.create({
-      fullName: `Dean Admin ${timestamp}`,
-      email: `admin.${timestamp}@unilag.edu.ng`,
-      matricNumber: `19040${timestamp.slice(0, 4)}`,
-      level: '500L',
-      password: 'StrongPassword123!',
-      verificationStatus: 'verified',
-      role: 'admin'
-    });
-    adminToken = generateToken(adminUser);
-
-    // Seed a Post for searching and reporting
-    testPost = await Post.create({
-      author: studentUser._id,
-      content: `Understanding Pharmaceutical Dosage Formulations and Drug Delivery Systems in PCG 301`,
-      category: 'Academic Discussion',
-      targetLevel: '300L',
-      tags: ['formulation', 'pharmaceutics', 'PCG301']
-    });
-
-    // Seed a Material for searching and reporting
-    testMaterial = await Material.create({
-      uploader: studentUser._id,
-      title: `Comprehensive Pharmacognosy Lab Guide ${timestamp}`,
-      description: 'Complete extraction methods and chromatography protocols',
-      department: 'PCG',
-      level: '300L',
-      semester: 'First Semester',
-      courseCode: 'PCG 301',
-      materialType: 'Lab Resource',
-      academicSession: '2024/2025',
-      fileUrl: 'https://example.com/pharmacognosy-guide.pdf',
-      fileName: 'pharmacognosy-guide.pdf',
-      fileSize: 4096000
-    });
-  }, 180000);
+  await connectDatabase(':memory:');
+}, 120000);
 
   afterAll(async () => {
     try {
@@ -120,10 +44,8 @@ describe('EPIC-013 to EPIC-017 Core Operations & Governance API Suite', () => {
         await Announcement.deleteMany({ author: adminUser._id });
         await User.findByIdAndDelete(adminUser._id);
       }
-      await mongoose.disconnect();
-      if (mongoServer) {
-        await mongoServer.stop();
-      }
+      await disconnectDatabase();
+      
     } catch (e) {
       console.error('Cleanup error:', e);
     }

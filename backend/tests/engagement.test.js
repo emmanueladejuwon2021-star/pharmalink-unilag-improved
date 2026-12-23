@@ -1,7 +1,6 @@
 require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
 const request = require('supertest');
-const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { connectDatabase, disconnectDatabase } = require('../src/config/database');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const Post = require('../src/models/Post');
@@ -12,17 +11,9 @@ const Bookmark = require('../src/models/Bookmark');
 
 jest.setTimeout(60000);
 
-let mongoServer;
-const testDbUri = process.env.MONGODB_TEST_URI || process.env.MONGODB_URI;
 
 beforeAll(async () => {
-  if (testDbUri) {
-    await mongoose.connect(testDbUri, { serverSelectionTimeoutMS: 30000 });
-  } else {
-    mongoServer = await MongoMemoryServer.create();
-    const uri = mongoServer.getUri();
-    await mongoose.connect(uri);
-  }
+  await connectDatabase(':memory:');
 }, 120000);
 
 afterAll(async () => {
@@ -32,10 +23,8 @@ afterAll(async () => {
   await Like.deleteMany({});
   await ReLink.deleteMany({});
   await Bookmark.deleteMany({});
-  await mongoose.disconnect();
-  if (mongoServer) {
-    await mongoServer.stop();
-  }
+  await disconnectDatabase();
+  
 });
 
 beforeEach(async () => {

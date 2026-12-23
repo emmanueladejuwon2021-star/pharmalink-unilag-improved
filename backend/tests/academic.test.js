@@ -1,7 +1,6 @@
 require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
 const request = require('supertest');
-const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { connectDatabase, disconnectDatabase } = require('../src/config/database');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const Course = require('../src/models/Course');
@@ -10,27 +9,17 @@ const { USER_ROLES } = require('@pharmalink/shared');
 
 jest.setTimeout(35000);
 
-let mongoServer;
-const testDbUri = process.env.MONGODB_TEST_URI || process.env.MONGODB_URI;
 
 beforeAll(async () => {
-  if (testDbUri) {
-    await mongoose.connect(testDbUri);
-  } else {
-    mongoServer = await MongoMemoryServer.create();
-    const uri = mongoServer.getUri();
-    await mongoose.connect(uri);
-  }
-}, 60000);
+  await connectDatabase(':memory:');
+}, 120000);
 
 afterAll(async () => {
   await Course.deleteMany({});
   await AcademicSession.deleteMany({});
   await User.deleteMany({});
-  await mongoose.disconnect();
-  if (mongoServer) {
-    await mongoServer.stop();
-  }
+  await disconnectDatabase();
+  
 });
 
 beforeEach(async () => {

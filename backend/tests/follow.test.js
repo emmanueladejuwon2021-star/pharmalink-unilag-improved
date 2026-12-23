@@ -1,7 +1,6 @@
 require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
 const request = require('supertest');
-const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { connectDatabase, disconnectDatabase } = require('../src/config/database');
 const app = require('../src/app');
 const User = require('../src/models/User');
 const Follow = require('../src/models/Follow');
@@ -9,31 +8,16 @@ const { USER_ROLES, VERIFICATION_STATUS } = require('@pharmalink/shared');
 
 jest.setTimeout(120000);
 
-let mongoServer;
-const testDbUri = process.env.MONGODB_TEST_URI || process.env.MONGODB_URI;
 
 beforeAll(async () => {
-  if (testDbUri) {
-    try {
-      await mongoose.connect(testDbUri, { serverSelectionTimeoutMS: 30000 });
-    } catch (err) {
-      mongoServer = await MongoMemoryServer.create();
-      await mongoose.connect(mongoServer.getUri());
-    }
-  } else {
-    mongoServer = await MongoMemoryServer.create();
-    const uri = mongoServer.getUri();
-    await mongoose.connect(uri);
-  }
+  await connectDatabase(':memory:');
 }, 120000);
 
 afterAll(async () => {
   await User.deleteMany({});
   await Follow.deleteMany({});
-  await mongoose.disconnect();
-  if (mongoServer) {
-    await mongoServer.stop();
-  }
+  await disconnectDatabase();
+  
 });
 
 beforeEach(async () => {
@@ -111,7 +95,7 @@ describe('EPIC-010: Following and Social Connections API', () => {
 
     it('rejects follow when target student is not found with 404', async () => {
       const student = await createStudent();
-      const nonExistentId = new mongoose.Types.ObjectId();
+      const nonExistentId = '000000000000000000000001';
 
       const res = await request(app)
         .post(`/api/profile/${nonExistentId}/follow`)

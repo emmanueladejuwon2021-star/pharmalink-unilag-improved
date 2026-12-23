@@ -1,31 +1,20 @@
 require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
 const request = require('supertest');
-const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { connectDatabase, disconnectDatabase } = require('../src/config/database');
 const app = require('../src/app');
 const User = require('../src/models/User');
 
 jest.setTimeout(60000);
 
-let mongoServer;
-const testDbUri = process.env.MONGODB_TEST_URI || process.env.MONGODB_URI;
 
 beforeAll(async () => {
-  if (testDbUri) {
-    await mongoose.connect(testDbUri, { serverSelectionTimeoutMS: 30000 });
-  } else {
-    mongoServer = await MongoMemoryServer.create();
-    const uri = mongoServer.getUri();
-    await mongoose.connect(uri);
-  }
+  await connectDatabase(':memory:');
 }, 120000);
 
 afterAll(async () => {
   await User.deleteMany({});
-  await mongoose.disconnect();
-  if (mongoServer) {
-    await mongoServer.stop();
-  }
+  await disconnectDatabase();
+  
 });
 
 beforeEach(async () => {
@@ -169,7 +158,7 @@ describe('EPIC-005: User Profiles and Identity API', () => {
 
     it('returns 404 for non-existent student profile', async () => {
       const { token } = await createStudent();
-      const fakeId = new mongoose.Types.ObjectId();
+      const fakeId = '000000000000000000000001';
 
       const res = await request(app)
         .get(`/api/profile/${fakeId}`)

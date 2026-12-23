@@ -50,6 +50,9 @@ class TursoQuery {
   lean() { return this; }
   async exec() {
     let rows = await this._factory();
+    if (!Array.isArray(rows)) {
+      return rows;
+    }
     if (this._sort && typeof this._sort === 'object') {
       const entries = Object.entries(this._sort);
       rows.sort((a, b) => {
@@ -92,6 +95,9 @@ function createTursoModel(tableName, options = {}) {
     data.save = async function () {
       const now = new Date().toISOString();
       this.updatedAt = now;
+      if (typeof options.beforeSave === 'function') {
+        await options.beforeSave(this);
+      }
       const serialized = JSON.stringify(this.toObject());
       await db().execute({
         sql: `INSERT OR REPLACE INTO ${tableName} (id, data, created_at, updated_at) VALUES (?, ?, ?, ?)`,
@@ -193,6 +199,20 @@ function createTursoModel(tableName, options = {}) {
     await db().execute({ sql: `DELETE FROM ${tableName} WHERE id = ?`, args: [String(target._id)] });
     return { deletedCount: 1 };
   };
+  Model.updateOne = async (filter = {}, update = {}) => {
+    const existing = await Model.findOne(filter);
+    if (!existing) return { matchedCount: 0, modifiedCount: 0 };
+    await Model.findByIdAndUpdate(existing._id, update);
+    return { matchedCount: 1, modifiedCount: 1 };
+  };
+  Model.updateMany = async (filter = {}, update = {}) => {
+    const targets = (await allRows()).filter((d) => matchesFilter(d, filter));
+    for (const t of targets) {
+      await Model.findByIdAndUpdate(t._id, update);
+    }
+    return { matchedCount: targets.length, modifiedCount: targets.length };
+  };
+  Model.aggregate = async () => [];
   Model.exists = async (filter = {}) => Boolean(await Model.findOne(filter));
   Model.distinct = async (field, filter = {}) => {
     const rows = (await allRows()).filter((d) => matchesFilter(d, filter));
