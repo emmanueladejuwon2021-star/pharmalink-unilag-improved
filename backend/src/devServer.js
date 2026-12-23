@@ -1,27 +1,23 @@
-const { MongoMemoryServer } = require('mongodb-memory-server');
-const mongoose = require('mongoose');
+const { connectDatabase, disconnectDatabase } = require('./config/database');
 const app = require('./app');
-const config = require('./config');
+const PORT = process.env.PORT || 5000;
 
-async function runDevServer() {
-  const mongod = await MongoMemoryServer.create();
-  const uri = mongod.getUri();
-  console.log('[Dev DB] MongoMemoryServer started at', uri);
-  await mongoose.connect(uri);
-
-  const server = app.listen(config.port, () => {
-    console.log(`[Dev Server] PharmaLink API running on http://localhost:${config.port}`);
+async function start() {
+  await connectDatabase();
+  const server = app.listen(PORT, () => {
+    console.log(`BD-Pharm API running on port ${PORT} (Turso/libSQL)`);
   });
 
   const shutdown = async () => {
     server.close();
-    await mongoose.disconnect();
-    await mongod.stop();
+    await disconnectDatabase();
     process.exit(0);
   };
-
-  process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }
 
-runDevServer();
+start().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

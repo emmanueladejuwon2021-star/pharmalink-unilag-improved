@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+const crypto = require('crypto');
 const PointTransaction = require('../models/PointTransaction');
 const UserBadge = require('../models/UserBadge');
 
@@ -26,7 +26,7 @@ const BADGES = [
 ];
 
 function toObjectId(id) {
-  return id instanceof mongoose.Types.ObjectId ? id : new mongoose.Types.ObjectId(String(id));
+  return String(id);
 }
 
 async function getTotalPoints(userId) {
@@ -68,7 +68,7 @@ async function evaluateBadges(userId) {
  */
 async function awardPoints(userId, action, meta = {}) {
   try {
-    if (!userId || !mongoose.isValidObjectId(String(userId))) {
+    if (!userId || !String(userId).trim()) {
       return { awarded: false, points: 0, reason: 'invalid_user' };
     }
     const points = Number.isFinite(meta.points) ? meta.points : POINT_RULES[action];
@@ -76,7 +76,7 @@ async function awardPoints(userId, action, meta = {}) {
       return { awarded: false, points: 0, reason: 'unknown_action' };
     }
     const ref = meta.dedupeKey || meta.targetId || meta.refId;
-    const dedupeKey = `${action}:${ref ? String(ref) : new mongoose.Types.ObjectId().toString()}`;
+    const dedupeKey = `${action}:${ref ? String(ref) : crypto.randomUUID()}`;
     const { points: _p, dedupeKey: _d, ...rest } = meta;
     try {
       await PointTransaction.create({ user: toObjectId(userId), action, points, dedupeKey, meta: rest });

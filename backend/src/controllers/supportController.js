@@ -1,4 +1,3 @@
-const mongoose = require('mongoose');
 const FaqItem = require('../models/FaqItem');
 const SupportTicket = require('../models/SupportTicket');
 const Feedback = require('../models/Feedback');
@@ -7,7 +6,7 @@ const { TICKET_STATUSES, TICKET_CATEGORIES, TICKET_TRANSITIONS } = SupportTicket
 const { FEEDBACK_TYPES, FEEDBACK_STATUSES } = Feedback;
 
 const bad = (res, message, code = 400) => res.status(code).json({ success: false, message });
-const validId = (id) => mongoose.Types.ObjectId.isValid(id);
+const validId = (id) => typeof id === 'string' && id.trim().length > 0;
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 
 // ---- FAQ ----

@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+const isValidId = (id) => typeof id === 'string' && id.trim().length > 0;
 const User = require('../models/User');
 const Follow = require('../models/Follow');
 
@@ -28,7 +28,7 @@ async function toggleFollowUser(req, res, next) {
     }
 
     // Validate ID format
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidId(id)) {
       return res.status(400).json({
         success: false,
         message: 'Invalid student ID format.'
@@ -109,7 +109,7 @@ async function getUserFollowers(req, res, next) {
   try {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidId(id)) {
       return res.status(400).json({
         success: false,
         message: 'Invalid student ID format.'
@@ -158,7 +158,7 @@ async function getUserFollowing(req, res, next) {
   try {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidId(id)) {
       return res.status(400).json({
         success: false,
         message: 'Invalid student ID format.'
@@ -207,7 +207,7 @@ async function getFollowStatus(req, res, next) {
   try {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!isValidId(id)) {
       return res.status(400).json({
         success: false,
         message: 'Invalid student ID format.'
