@@ -1,6 +1,76 @@
 const crypto = require('crypto');
 const { getTursoClient } = require('../config/turso');
 
+const POPULATE_TABLE_MAP = {
+  user: 'users',
+  author: 'users',
+  follower: 'users',
+  following: 'users',
+  uploader: 'users',
+  reviewedBy: 'users',
+  actor: 'users',
+  recipient: 'users',
+  reporter: 'users',
+  resolvedBy: 'users',
+  createdBy: 'users',
+  assignedTo: 'users',
+  post: 'posts',
+  comment: 'comments',
+  parentComment: 'comments'
+};
+
+function sanitizePopulatedDoc(table, refData, selectSpec) {
+  delete refData.password;
+  delete refData.passwordResetToken;
+  delete refData.passwordResetExpires;
+  if (selectSpec && typeof selectSpec === 'string' && selectSpec.trim()) {
+    const tokens = selectSpec.trim().split(/\s+/).filter(Boolean);
+    const hasInclude = tokens.some((t) => !t.startsWith('-'));
+    if (hasInclude) {
+      const picked = { _id: refData._id, id: refData.id };
+      for (const token of tokens) {
+        if (!token.startsWith('-') && token in refData) {
+          picked[token] = refData[token];
+        }
+      }
+      return picked;
+    }
+    for (const token of tokens) {
+      if (token.startsWith('-')) {
+        delete refData[token.slice(1)];
+      }
+    }
+  } else if (table === 'users') {
+    delete refData.refreshToken;
+  }
+  return refData;
+}
+
+async function resolvePopulateEntry(db, doc, entry) {
+  const field = entry && typeof entry === 'object' ? entry.path : entry;
+  const selectSpec = entry && typeof entry === 'object' ? entry.select : '';
+  const nested = entry && typeof entry === 'object' ? entry.populate : null;
+  if (!doc || !field) return doc;
+  const refId = doc[field];
+  const table = POPULATE_TABLE_MAP[field];
+  if (refId && typeof refId === 'string' && table) {
+    const res = await db.execute({ sql: `SELECT id, data FROM ${table} WHERE id = ?`, args: [refId] });
+    if (res.rows[0]) {
+      const refData = JSON.parse(res.rows[0].data);
+      refData._id = res.rows[0].id;
+      refData.id = res.rows[0].id;
+      doc[field] = sanitizePopulatedDoc(table, refData, selectSpec);
+    }
+  }
+  if (nested && doc[field] && typeof doc[field] === 'object') {
+    const nestedList = Array.isArray(nested) ? nested : [nested];
+    for (const sub of nestedList) {
+      await resolvePopulateEntry(db, doc[field], sub);
+    }
+  }
+  return doc;
+}
+
 function matchesFilter(doc, filter = {}) {
   if (!filter || typeof filter !== 'object') return true;
   for (const [key, cond] of Object.entries(filter)) {
@@ -14,7 +84,13 @@ function matchesFilter(doc, filter = {}) {
     }
     const val = key === '_id' ? (doc._id ?? doc.id) : doc[key];
     if (cond && typeof cond === 'object' && !Array.isArray(cond) && !(cond instanceof Date) && !(cond instanceof RegExp)) {
-      if ('$in' in cond && !cond.$in.map(String).includes(String(val))) return false;
+      if ('$in' in cond) {
+        const targets = cond.$in.map(String);
+        const matched = Array.isArray(val)
+          ? val.some((item) => targets.includes(String(item)))
+          : targets.includes(String(val));
+        if (!matched) return false;
+      }
       if ('$ne' in cond && String(val) === String(cond.$ne)) return false;
       if ('$gte' in cond && !(val >= cond.$gte)) return false;
       if ('$lte' in cond && !(val <= cond.$lte)) return false;
@@ -22,12 +98,22 @@ function matchesFilter(doc, filter = {}) {
       if ('$lt' in cond && !(val < cond.$lt)) return false;
       if ('$regex' in cond) {
         const re = cond.$regex instanceof RegExp ? cond.$regex : new RegExp(cond.$regex, cond.$options || '');
-        if (!re.test(String(val || ''))) return false;
+        const matched = Array.isArray(val)
+          ? val.some((item) => re.test(String(item || '')))
+          : re.test(String(val || ''));
+        if (!matched) return false;
       }
       continue;
     }
     if (cond instanceof RegExp) {
-      if (!cond.test(String(val || ''))) return false;
+      const matched = Array.isArray(val)
+        ? val.some((item) => cond.test(String(item || '')))
+        : cond.test(String(val || ''));
+      if (!matched) return false;
+      continue;
+    }
+    if (Array.isArray(val)) {
+      if (!val.some((item) => String(item ?? '') === String(cond ?? ''))) return false;
       continue;
     }
     if (String(val ?? '') !== String(cond ?? '')) return false;
@@ -49,45 +135,22 @@ class TursoQuery {
   select() { return this; }
   populate(field, sel) {
     if (field && typeof field === 'object') {
-      this._populates.push({ path: field.path, select: field.select || '' });
+      this._populates.push({
+        path: field.path,
+        select: field.select || '',
+        populate: field.populate || null
+      });
     } else if (field) {
-      this._populates.push({ path: field, select: sel || '' });
+      this._populates.push({ path: field, select: sel || '', populate: null });
     }
     return this;
   }
   lean() { return this; }
   async _applyPopulate(doc) {
     if (!doc || !this._populates.length) return doc;
-    const TABLE_MAP = {
-      user: 'users',
-      author: 'users',
-      follower: 'users',
-      following: 'users',
-      uploader: 'users',
-      reviewedBy: 'users',
-      actor: 'users',
-      recipient: 'users',
-      reporter: 'users',
-      resolvedBy: 'users',
-      createdBy: 'users',
-      assignedTo: 'users',
-      post: 'posts',
-      comment: 'comments',
-      parentComment: 'comments'
-    };
     const db = getTursoClient();
-    for (const { path: field } of this._populates) {
-      const refId = doc[field];
-      const table = TABLE_MAP[field];
-      if (!refId || typeof refId !== 'string' || !table) continue;
-      const res = await db.execute({ sql: `SELECT id, data FROM ${table} WHERE id = ?`, args: [refId] });
-      if (res.rows[0]) {
-        const refData = JSON.parse(res.rows[0].data);
-        refData._id = res.rows[0].id;
-        refData.id = res.rows[0].id;
-        delete refData.password;
-        doc[field] = refData;
-      }
+    for (const entry of this._populates) {
+      await resolvePopulateEntry(db, doc, entry);
     }
     return doc;
   }
@@ -154,37 +217,9 @@ function createTursoModel(tableName, options = {}) {
     data.deleteOne = async function () {
       await db().execute({ sql: `DELETE FROM ${tableName} WHERE id = ?`, args: [String(this._id)] });
     };
-    data.populate = async function (field) {
-      const TABLE_MAP = {
-        user: 'users',
-        author: 'users',
-        follower: 'users',
-        following: 'users',
-        uploader: 'users',
-        reviewedBy: 'users',
-        actor: 'users',
-        recipient: 'users',
-        reporter: 'users',
-        resolvedBy: 'users',
-        createdBy: 'users',
-        assignedTo: 'users',
-        post: 'posts',
-        comment: 'comments',
-        parentComment: 'comments'
-      };
-      const fieldName = field && typeof field === 'object' ? field.path : field;
-      const refId = this[fieldName];
-      const table = TABLE_MAP[fieldName];
-      if (refId && typeof refId === 'string' && table) {
-        const res = await db().execute({ sql: `SELECT id, data FROM ${table} WHERE id = ?`, args: [refId] });
-        if (res.rows[0]) {
-          const refData = JSON.parse(res.rows[0].data);
-          refData._id = res.rows[0].id;
-          refData.id = res.rows[0].id;
-          delete refData.password;
-          this[fieldName] = refData;
-        }
-      }
+    data.populate = async function (field, sel) {
+      const entry = field && typeof field === 'object' ? field : { path: field, select: sel || '' };
+      await resolvePopulateEntry(db(), this, entry);
       return this;
     };
     if (typeof options.methods === 'object') {
@@ -311,7 +346,59 @@ function createTursoModel(tableName, options = {}) {
     }
     return { matchedCount: targets.length, modifiedCount: targets.length };
   };
-  Model.aggregate = async () => [];
+  Model.aggregate = async (pipeline = []) => {
+    if (!Array.isArray(pipeline) || pipeline.length === 0) return [];
+    let docs = await allRows();
+    for (const stage of pipeline) {
+      if (!stage || typeof stage !== 'object') continue;
+      if ('$match' in stage) {
+        docs = docs.filter((d) => matchesFilter(d, stage.$match));
+      } else if ('$group' in stage && stage.$group && typeof stage.$group === 'object') {
+        const spec = stage.$group;
+        const groups = new Map();
+        for (const doc of docs) {
+          const keyVal = typeof spec._id === 'string' && spec._id.startsWith('$')
+            ? getNested(doc, spec._id.slice(1))
+            : (spec._id ?? null);
+          const mapKey = keyVal === null || keyVal === undefined ? '__NULL__' : String(keyVal);
+          if (!groups.has(mapKey)) {
+            const init = { _id: keyVal ?? null };
+            for (const field of Object.keys(spec)) {
+              if (field !== '_id') init[field] = 0;
+            }
+            groups.set(mapKey, init);
+          }
+          const acc = groups.get(mapKey);
+          for (const [field, expr] of Object.entries(spec)) {
+            if (field === '_id') continue;
+            if (expr && typeof expr === 'object' && '$sum' in expr) {
+              if (typeof expr.$sum === 'number') {
+                acc[field] += expr.$sum;
+              } else if (typeof expr.$sum === 'string' && expr.$sum.startsWith('$')) {
+                acc[field] += Number(getNested(doc, expr.$sum.slice(1))) || 0;
+              }
+            }
+          }
+        }
+        docs = Array.from(groups.values());
+      } else if ('$sort' in stage && stage.$sort && typeof stage.$sort === 'object') {
+        const entries = Object.entries(stage.$sort);
+        docs.sort((a, b) => {
+          for (const [field, dir] of entries) {
+            const av = a[field] ?? '';
+            const bv = b[field] ?? '';
+            if (av < bv) return dir < 0 ? 1 : -1;
+            if (av > bv) return dir < 0 ? -1 : 1;
+          }
+          return 0;
+        });
+      } else if ('$limit' in stage) {
+        const lim = Number(stage.$limit);
+        if (Number.isFinite(lim) && lim >= 0) docs = docs.slice(0, lim);
+      }
+    }
+    return docs;
+  };
   Model.exists = async (filter = {}) => Boolean(await Model.findOne(filter));
   Model.distinct = async (field, filter = {}) => {
     const rows = (await allRows()).filter((d) => matchesFilter(d, filter));

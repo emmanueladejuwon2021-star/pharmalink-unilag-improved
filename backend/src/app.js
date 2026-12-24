@@ -1,4 +1,6 @@
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
@@ -27,13 +29,29 @@ const app = express();
 // Trust first proxy (Render, Nginx, etc.) for accurate rate-limiting IP
 app.set('trust proxy', 1);
 
-// Security HTTP headers
-app.use(helmet());
+// Security HTTP headers (iframe & font friendly for AI Studio preview)
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    frameguard: false,
+    crossOriginEmbedderPolicy: false
+  })
+);
 
 // CORS configuration
 app.use(
   cors({
-    origin: config.clientUrl,
+    origin(origin, callback) {
+      // Allow same-origin requests, server-to-server calls, and non-production previews
+      if (!origin || config.env !== 'production' || config.allowedOrigins.length === 0) {
+        return callback(null, true);
+      }
+      const normalized = origin.replace(/\/$/, '');
+      if (config.allowedOrigins.includes(normalized)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
   })
@@ -80,14 +98,28 @@ app.use('/api/gamification', gamificationRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/support', supportRoutes);
 
-// Root fallback
-app.get('/', (req, res) => {
-  res.json({
-    message: 'Welcome to BD-Pharm API',
-    docs: '/api/health',
-    faculty: 'University of Lagos, Faculty of Pharmacy'
+// Serve built frontend SPA when available outside unit test environment
+const frontendDistDir = path.resolve(__dirname, '../../frontend/dist');
+const frontendIndexPath = path.join(frontendDistDir, 'index.html');
+const isTestEnv = config.env === 'test' || Boolean(process.env.JEST_WORKER_ID);
+if (!isTestEnv && fs.existsSync(frontendIndexPath)) {
+  app.use(express.static(frontendDistDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
+      return next();
+    }
+    return res.sendFile(frontendIndexPath);
   });
-});
+} else {
+  // Root fallback
+  app.get('/', (req, res) => {
+    res.json({
+      message: 'Welcome to BD-Pharm API',
+      docs: '/api/health',
+      faculty: 'University of Lagos, Faculty of Pharmacy'
+    });
+  });
+}
 
 // 404 handler
 app.use(notFoundHandler);

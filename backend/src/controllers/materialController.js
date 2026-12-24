@@ -12,6 +12,27 @@ const {
   isValidAcademicSession
 } = require('@pharmalink/shared');
 
+const ALLOWED_SOURCE_TYPES = new Set(['official', 'unofficial']);
+
+function isSafeMaterialUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (trimmed.startsWith('/uploads/')) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function getEffectiveSourceType(doc) {
+  if (doc.sourceType === 'official' || doc.sourceType === 'unofficial') {
+    return doc.sourceType;
+  }
+  return doc.isVerifiedOfficial ? 'official' : 'unofficial';
+}
+
 /**
  * Upload a new academic material to the Materials Vault
  * POST /api/materials
@@ -47,7 +68,9 @@ async function uploadMaterial(req, res, next) {
       fileName,
       fileSizeBytes,
       mimeType,
-      isVerifiedOfficial
+      isVerifiedOfficial,
+      sourceType,
+      sourceAttribution
     } = req.body;
 
     // Validate title
@@ -83,6 +106,12 @@ async function uploadMaterial(req, res, next) {
       return res.status(400).json({
         success: false,
         message: 'A material file or file URL is required.'
+      });
+    }
+    if (!isSafeMaterialUrl(resolvedFileUrl)) {
+      return res.status(400).json({
+        success: false,
+        message: 'File URL must start with https://, http://, or be an uploaded file.'
       });
     }
     if (!resolvedFileName) {
@@ -141,7 +170,16 @@ async function uploadMaterial(req, res, next) {
     }
 
     const canMarkOfficial = ['admin', 'moderator', 'pans_exec'].includes(user.role);
-    const verifiedOfficial = Boolean(isVerifiedOfficial && canMarkOfficial);
+    const normalizedSourceType =
+      typeof sourceType === 'string' && ALLOWED_SOURCE_TYPES.has(sourceType.trim().toLowerCase())
+        ? sourceType.trim().toLowerCase()
+        : (isVerifiedOfficial ? 'official' : 'unofficial');
+    const cleanAttribution = typeof sourceAttribution === 'string'
+      ? sourceAttribution.trim().slice(0, 120)
+      : '';
+    const verifiedOfficial = Boolean(
+      canMarkOfficial && (isVerifiedOfficial === true || isVerifiedOfficial === 'true' || normalizedSourceType === 'official')
+    );
 
     const newMaterial = new Material({
       title: title.trim(),
@@ -157,6 +195,8 @@ async function uploadMaterial(req, res, next) {
       fileName: resolvedFileName,
       fileSizeBytes: resolvedFileSizeBytes,
       mimeType: resolvedMimeType,
+      sourceType: normalizedSourceType,
+      sourceAttribution: cleanAttribution,
       isVerifiedOfficial: verifiedOfficial
     });
 
@@ -197,6 +237,7 @@ async function getMaterials(req, res, next) {
       courseCode,
       materialType,
       academicSession,
+      sourceType,
       search,
       sort,
       page = 1,
@@ -207,12 +248,12 @@ async function getMaterials(req, res, next) {
     const andConditions = [];
 
     // Filter by academic level
-    if (level && level !== 'all') {
+    if (typeof level === 'string' && level && level !== 'all') {
       query.level = level.trim();
     }
 
     // Filter by department
-    if (department && department !== 'all') {
+    if (typeof department === 'string' && department && department !== 'all') {
       const deptUpper = department.trim().toUpperCase();
       if (isValidDepartmentCode(deptUpper)) {
         query.department = deptUpper;
@@ -220,35 +261,54 @@ async function getMaterials(req, res, next) {
     }
 
     // Filter by semester
-    if (semester && semester !== 'all') {
+    if (typeof semester === 'string' && semester && semester !== 'all') {
       query.semester = semester.trim();
     }
 
     // Filter by course code
-    if (courseCode && courseCode !== 'all') {
+    if (typeof courseCode === 'string' && courseCode && courseCode !== 'all') {
       query.courseCode = courseCode.trim().toUpperCase();
     }
 
     // Filter by material type
-    if (materialType && materialType !== 'all') {
+    if (typeof materialType === 'string' && materialType && materialType !== 'all') {
       query.materialType = materialType.trim();
     }
 
     // Filter by academic session
-    if (academicSession && academicSession !== 'all') {
+    if (typeof academicSession === 'string' && academicSession && academicSession !== 'all') {
       query.academicSession = academicSession.trim();
     }
 
-    // Search query across title, description, or courseCode
-    if (search && search.trim()) {
-      const regex = new RegExp(search.trim(), 'i');
+    // Search query across title, description, courseCode, or sourceAttribution (escaped)
+    if (typeof search === 'string' && search.trim()) {
+      const escaped = search.trim().slice(0, 120).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escaped, 'i');
       andConditions.push({
-        $or: [{ title: regex }, { description: regex }, { courseCode: regex }]
+        $or: [{ title: regex }, { description: regex }, { courseCode: regex }, { sourceAttribution: regex }]
       });
     }
 
     if (andConditions.length > 0) {
       query.$and = andConditions;
+    }
+
+    // Compute live official vs unofficial counts under the current non-source filters
+    const baseQuery = { ...query };
+    const requestedSource =
+      typeof sourceType === 'string' && ALLOWED_SOURCE_TYPES.has(sourceType.trim().toLowerCase())
+        ? sourceType.trim().toLowerCase()
+        : null;
+
+    if (requestedSource === 'official') {
+      const officialOr = [{ sourceType: 'official' }, { isVerifiedOfficial: true }];
+      query.$and = [...(query.$and || []), { $or: officialOr }];
+    } else if (requestedSource === 'unofficial') {
+      query.$and = [
+        ...(query.$and || []),
+        { sourceType: { $ne: 'official' } },
+        { isVerifiedOfficial: { $ne: true } }
+      ];
     }
 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -263,21 +323,40 @@ async function getMaterials(req, res, next) {
       sortConfig = { downloadsCount: -1, viewsCount: -1, likesCount: -1, createdAt: -1 };
     }
 
-    const [materials, total] = await Promise.all([
+    const [materials, total, matchingBase] = await Promise.all([
       Material.find(query)
         .sort(sortConfig)
         .skip(skip)
         .limit(limitNum)
         .populate('uploader', 'fullName level department verificationStatus role avatar matricNumber'),
-      Material.countDocuments(query)
+      Material.countDocuments(query),
+      Material.find(baseQuery).select('sourceType isVerifiedOfficial')
     ]);
 
+    let officialCount = 0;
+    let unofficialCount = 0;
+    for (const m of matchingBase) {
+      if (getEffectiveSourceType(m) === 'official') officialCount += 1;
+      else unofficialCount += 1;
+    }
+
     const currentUserId = req.user ? req.user._id : null;
-    const safeMaterials = materials.map((m) => m.toSafeMaterial(currentUserId));
+    const safeMaterials = materials.map((m) => {
+      const safe = m.toSafeMaterial(currentUserId);
+      safe.sourceType = getEffectiveSourceType(safe);
+      safe.sourceAttribution = safe.sourceAttribution || '';
+      safe.isVerifiedOfficial = Boolean(safe.isVerifiedOfficial);
+      return safe;
+    });
 
     return res.status(200).json({
       success: true,
       materials: safeMaterials,
+      counts: {
+        all: officialCount + unofficialCount,
+        official: officialCount,
+        unofficial: unofficialCount
+      },
       pagination: {
         page: pageNum,
         limit: limitNum,
@@ -316,9 +395,14 @@ async function getMaterialById(req, res, next) {
 
     const currentUserId = req.user ? req.user._id : null;
 
+    const safe = material.toSafeMaterial(currentUserId);
+    safe.sourceType = getEffectiveSourceType(safe);
+    safe.sourceAttribution = safe.sourceAttribution || '';
+    safe.isVerifiedOfficial = Boolean(safe.isVerifiedOfficial);
+
     return res.status(200).json({
       success: true,
-      material: material.toSafeMaterial(currentUserId)
+      material: safe
     });
   } catch (error) {
     next(error);
@@ -339,6 +423,13 @@ async function downloadMaterial(req, res, next) {
       return res.status(404).json({
         success: false,
         message: 'Material not found.'
+      });
+    }
+
+    if (!isSafeMaterialUrl(material.fileUrl)) {
+      return res.status(400).json({
+        success: false,
+        message: 'This material has an invalid or unsupported download link.'
       });
     }
 
@@ -386,10 +477,11 @@ async function updateMaterial(req, res, next) {
       });
     }
 
-    const isUploader = material.uploader.toString() === user._id.toString();
+    const isUploader = Boolean(material.uploader && material.uploader.toString() === user._id.toString());
+    const isStaff = ['admin', 'moderator', 'pans_exec'].includes(user.role);
     const isAdmin = user.role === 'admin';
 
-    if (!isUploader && !isAdmin) {
+    if (!isUploader && !isAdmin && !isStaff) {
       return res.status(403).json({
         success: false,
         message: 'You are not authorized to edit this material.'
@@ -404,8 +496,39 @@ async function updateMaterial(req, res, next) {
       department,
       level,
       semester,
-      academicSession
+      academicSession,
+      fileUrl,
+      fileName,
+      sourceType,
+      sourceAttribution,
+      isVerifiedOfficial
     } = req.body;
+
+    // Non-owner moderators/PANS execs may only verify/unverify official status
+    const canEditContent = isUploader || isAdmin;
+    if (!canEditContent && isStaff) {
+      if (isVerifiedOfficial !== undefined) {
+        material.isVerifiedOfficial = Boolean(isVerifiedOfficial);
+        if (material.isVerifiedOfficial) material.sourceType = 'official';
+      }
+      if (sourceType !== undefined && typeof sourceType === 'string' && ALLOWED_SOURCE_TYPES.has(sourceType.trim().toLowerCase())) {
+        material.sourceType = sourceType.trim().toLowerCase();
+        if (material.sourceType === 'unofficial') material.isVerifiedOfficial = false;
+      }
+      if (sourceAttribution !== undefined) {
+        material.sourceAttribution = typeof sourceAttribution === 'string' ? sourceAttribution.trim().slice(0, 120) : '';
+      }
+      await material.save();
+      await material.populate('uploader', 'fullName level department verificationStatus role avatar matricNumber');
+      const safe = material.toSafeMaterial(user._id);
+      safe.sourceType = getEffectiveSourceType(safe);
+      safe.isVerifiedOfficial = Boolean(safe.isVerifiedOfficial);
+      return res.status(200).json({
+        success: true,
+        message: 'Material source status updated.',
+        material: safe
+      });
+    }
 
     if (title !== undefined) {
       if (typeof title !== 'string' || title.trim().length < 3) {
@@ -487,13 +610,64 @@ async function updateMaterial(req, res, next) {
       material.academicSession = academicSession ? academicSession.trim() : null;
     }
 
+    if (fileUrl !== undefined) {
+      const trimmedUrl = typeof fileUrl === 'string' ? fileUrl.trim() : '';
+      if (!trimmedUrl || !isSafeMaterialUrl(trimmedUrl)) {
+        return res.status(400).json({
+          success: false,
+          message: 'File URL must start with https://, http://, or be an uploaded file.'
+        });
+      }
+      material.fileUrl = trimmedUrl;
+    }
+
+    if (fileName !== undefined && typeof fileName === 'string' && fileName.trim()) {
+      material.fileName = fileName.trim().slice(0, 150);
+    }
+
+    if (sourceType !== undefined) {
+      if (typeof sourceType !== 'string' || !ALLOWED_SOURCE_TYPES.has(sourceType.trim().toLowerCase())) {
+        return res.status(400).json({
+          success: false,
+          message: 'Source type must be either "official" or "unofficial".'
+        });
+      }
+      const nextSource = sourceType.trim().toLowerCase();
+      material.sourceType = nextSource;
+      if (nextSource === 'unofficial') {
+        material.isVerifiedOfficial = false;
+      } else if (isStaff && isVerifiedOfficial === undefined) {
+        material.isVerifiedOfficial = true;
+      } else if (!isStaff) {
+        material.isVerifiedOfficial = false;
+      }
+    }
+
+    if (sourceAttribution !== undefined) {
+      material.sourceAttribution = typeof sourceAttribution === 'string'
+        ? sourceAttribution.trim().slice(0, 120)
+        : '';
+    }
+
+    if (isVerifiedOfficial !== undefined && isStaff) {
+      material.isVerifiedOfficial = Boolean(isVerifiedOfficial);
+      if (material.isVerifiedOfficial) {
+        material.sourceType = 'official';
+      }
+    }
+
     await material.save();
     await material.populate('uploader', 'fullName level department verificationStatus role avatar matricNumber');
+
+    const safe = material.toSafeMaterial(user._id);
+    safe.sourceType = getEffectiveSourceType(safe);
+    safe.sourceAttribution = safe.sourceAttribution || '';
+    safe.isVerifiedOfficial = Boolean(safe.isVerifiedOfficial);
 
     return res.status(200).json({
       success: true,
       message: 'Material updated successfully.',
-      material: material.toSafeMaterial(user._id)
+      material: safe
     });
   } catch (error) {
     next(error);
@@ -518,7 +692,7 @@ async function deleteMaterial(req, res, next) {
       });
     }
 
-    const isUploader = material.uploader.toString() === user._id.toString();
+    const isUploader = Boolean(material.uploader && material.uploader.toString() === user._id.toString());
     const isStaff = ['admin', 'moderator'].includes(user.role);
 
     if (!isUploader && !isStaff) {
@@ -531,10 +705,16 @@ async function deleteMaterial(req, res, next) {
     material.isDeleted = true;
     await material.save();
 
-    // Decrement uploader material count
-    await User.findByIdAndUpdate(material.uploader, {
-      $inc: { 'stats.materialsCount': -1 }
-    });
+    // Decrement uploader material count (prevent negative)
+    if (material.uploader) {
+      const uploaderDoc = await User.findById(material.uploader);
+      if (uploaderDoc) {
+        const currentCount = Number(uploaderDoc.stats?.materialsCount) || 0;
+        await User.findByIdAndUpdate(material.uploader, {
+          $set: { 'stats.materialsCount': Math.max(0, currentCount - 1) }
+        });
+      }
+    }
 
     return res.status(200).json({
       success: true,

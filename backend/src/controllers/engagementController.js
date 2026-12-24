@@ -38,11 +38,12 @@ async function toggleLikePost(req, res, next) {
     });
 
     if (existingLike) {
-      // Unlike
+      // Unlike (clamped >= 0)
       await Like.deleteOne({ _id: existingLike._id });
+      const nextLikes = Math.max(0, (Number(post.likesCount) || 0) - 1);
       const updatedPost = await Post.findByIdAndUpdate(
         id,
-        { $inc: { likesCount: -1 } },
+        { $set: { likesCount: nextLikes } },
         { new: true }
       );
 
@@ -128,9 +129,10 @@ async function toggleLikeComment(req, res, next) {
 
     if (existingLike) {
       await Like.deleteOne({ _id: existingLike._id });
+      const nextLikes = Math.max(0, (Number(comment.likesCount) || 0) - 1);
       const updatedComment = await Comment.findByIdAndUpdate(
         commentId,
-        { $inc: { likesCount: -1 } },
+        { $set: { likesCount: nextLikes } },
         { new: true }
       );
 
@@ -203,9 +205,10 @@ async function toggleReLinkPost(req, res, next) {
 
     if (existingReLink) {
       await ReLink.deleteOne({ _id: existingReLink._id });
+      const nextReLinks = Math.max(0, (Number(post.reLinksCount) || 0) - 1);
       const updatedPost = await Post.findByIdAndUpdate(
         id,
-        { $inc: { reLinksCount: -1 } },
+        { $set: { reLinksCount: nextReLinks } },
         { new: true }
       );
 
@@ -229,6 +232,10 @@ async function toggleReLinkPost(req, res, next) {
         { $inc: { reLinksCount: 1 } },
         { new: true }
       );
+
+      if (String(post.author) !== String(user._id)) {
+        await awardPoints(post.author, 'relink_received', { targetId: `${id}:${user._id}` });
+      }
 
       await User.findByIdAndUpdate(post.author, {
         $inc: { 'stats.reputationPoints': 1 }
@@ -310,13 +317,38 @@ async function getUserBookmarks(req, res, next) {
       });
 
     // Filter out bookmarks whose post has been deleted
-    const validBookmarks = bookmarks
-      .filter((b) => b.post && !b.post.isDeleted)
-      .map((b) => ({
+    const activeBookmarks = bookmarks.filter((b) => b.post && typeof b.post === 'object' && !b.post.isDeleted);
+    const postIds = activeBookmarks.map((b) => String(b.post._id));
+
+    let likedPostIds = new Set();
+    let relinkedPostIds = new Set();
+    if (postIds.length > 0) {
+      const [likes, relinks] = await Promise.all([
+        Like.find({ user: user._id, targetType: 'Post', targetId: { $in: postIds } }).select('targetId'),
+        ReLink.find({ user: user._id, post: { $in: postIds } }).select('post')
+      ]);
+      likedPostIds = new Set(likes.map((l) => String(l.targetId)));
+      relinkedPostIds = new Set(relinks.map((r) => String(r.post)));
+    }
+
+    const validBookmarks = activeBookmarks.map((b) => {
+      const rawPost = b.post.toSafePost ? b.post.toSafePost(user._id) : { ...b.post };
+      const authorId = rawPost.author && typeof rawPost.author === 'object' ? rawPost.author._id : rawPost.author;
+      if (rawPost.author && typeof rawPost.author === 'object') {
+        const cleanAuthor = { ...rawPost.author };
+        delete cleanAuthor.password;
+        rawPost.author = cleanAuthor;
+      }
+      rawPost.isAuthor = Boolean(authorId && String(authorId) === String(user._id));
+      rawPost.hasLiked = likedPostIds.has(String(rawPost._id));
+      rawPost.hasReLinked = relinkedPostIds.has(String(rawPost._id));
+      rawPost.hasBookmarked = true;
+      return {
         _id: b._id,
         createdAt: b.createdAt,
-        post: b.post.toSafePost ? b.post.toSafePost(user._id) : b.post
-      }));
+        post: rawPost
+      };
+    });
 
     return res.status(200).json({
       success: true,

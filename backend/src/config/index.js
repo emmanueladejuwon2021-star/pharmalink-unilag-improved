@@ -1,15 +1,19 @@
 const dotenv = require('dotenv');
+const os = require('os');
 const path = require('path');
 
-// Load environment variables from .env file if available
+// Load environment variables from .env.local and .env (without overwriting existing process.env)
+dotenv.config({ path: path.resolve(__dirname, '../../../.env.local') });
+dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
+dotenv.config({ path: path.resolve(__dirname, '../../.env.local') });
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const env = process.env.NODE_ENV || 'development';
+const isServerless = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME);
 const jwtSecret = process.env.JWT_SECRET || 'dev_jwt_secret_change_in_production';
 
 if (env === 'production') {
   const missing = [];
-  if (!process.env.MONGODB_URI) missing.push('MONGODB_URI');
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'dev_jwt_secret_change_in_production') {
     missing.push('JWT_SECRET');
   }
@@ -20,17 +24,37 @@ if (env === 'production') {
   }
 }
 
+function parseAllowedOrigins() {
+  const rawList = [
+    process.env.CLIENT_URL,
+    process.env.URL,
+    process.env.DEPLOY_PRIME_URL
+  ]
+    .filter(Boolean)
+    .flatMap((entry) => String(entry).split(','))
+    .map((origin) => origin.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+
+  return [...new Set(rawList)];
+}
+
+const defaultLocalUploadDir = isServerless
+  ? path.join(os.tmpdir(), 'pharmalink-uploads')
+  : path.resolve(__dirname, '../../uploads');
+
 const config = {
   env,
-  port: parseInt(process.env.PORT || '5000', 10),
-  clientUrl: process.env.CLIENT_URL || 'http://localhost:3000',
+  isServerless,
+  port: parseInt(process.env.PORT || '3000', 10),
+  clientUrl: process.env.CLIENT_URL || process.env.URL || 'http://localhost:3000',
+  allowedOrigins: parseAllowedOrigins(),
   tursoUrl: process.env.TURSO_DATABASE_URL || 'file:./pharmalink_local.db',
   tursoAuthToken: process.env.TURSO_AUTH_TOKEN || '',
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   storage: {
     provider: (process.env.STORAGE_PROVIDER || 'local').toLowerCase(),
-    localDir: process.env.UPLOAD_DIR || path.resolve(__dirname, '../../uploads'),
+    localDir: process.env.UPLOAD_DIR || defaultLocalUploadDir,
     maxFileSizeBytes: parseInt(process.env.MAX_FILE_SIZE_BYTES || String(20 * 1024 * 1024), 10),
     publicBaseUrl: process.env.PUBLIC_BASE_URL || '',
     s3: {

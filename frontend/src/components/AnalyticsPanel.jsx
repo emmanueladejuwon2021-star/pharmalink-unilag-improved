@@ -170,13 +170,37 @@ export default function AnalyticsPanel({ token }) {
       <div className="card" style={{ padding: '16px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '12px', flexWrap: 'wrap' }}>
           <h4 style={{ margin: 0 }}>Activity Time Series</h4>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <select value={metric} onChange={(e) => setMetric(e.target.value)} aria-label="Metric">
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <select
+              value={metric}
+              onChange={(e) => setMetric(e.target.value)}
+              aria-label="Metric"
+              style={{
+                background: 'var(--input-bg)',
+                color: 'var(--text-main)',
+                border: '1px solid var(--border)',
+                borderRadius: '8px',
+                padding: '6px 10px',
+                fontSize: '13px'
+              }}
+            >
               {METRICS.map((m) => (
                 <option key={m} value={m}>{m}</option>
               ))}
             </select>
-            <select value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Days">
+            <select
+              value={days}
+              onChange={(e) => setDays(Number(e.target.value))}
+              aria-label="Days"
+              style={{
+                background: 'var(--input-bg)',
+                color: 'var(--text-main)',
+                border: '1px solid var(--border)',
+                borderRadius: '8px',
+                padding: '6px 10px',
+                fontSize: '13px'
+              }}
+            >
               <option value={7}>Last 7 days</option>
               <option value={14}>Last 14 days</option>
               <option value={30}>Last 30 days</option>

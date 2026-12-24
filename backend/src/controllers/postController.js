@@ -4,6 +4,7 @@ const User = require('../models/User');
 const Like = require('../models/Like');
 const ReLink = require('../models/ReLink');
 const Bookmark = require('../models/Bookmark');
+const Follow = require('../models/Follow');
 const {
   POST_CATEGORIES,
   POST_AUDIENCE_LEVELS,
@@ -172,12 +173,38 @@ async function getFeed(req, res, next) {
       tag,
       search,
       sort,
+      feed,
       page = 1,
       limit = 20
     } = req.query;
 
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.max(1, Math.min(50, parseInt(limit, 10) || 20));
+    const skip = (pageNum - 1) * limitNum;
+
     const query = { isDeleted: false };
     const andConditions = [];
+
+    // Following-only feed filter
+    if (feed === 'following') {
+      if (!req.user) {
+        return res.status(200).json({
+          success: true,
+          posts: [],
+          pagination: { page: pageNum, limit: limitNum, total: 0, totalPages: 1 }
+        });
+      }
+      const follows = await Follow.find({ follower: req.user._id }).select('following');
+      const followingIds = follows.map((f) => String(f.following)).filter(Boolean);
+      if (followingIds.length === 0) {
+        return res.status(200).json({
+          success: true,
+          posts: [],
+          pagination: { page: pageNum, limit: limitNum, total: 0, totalPages: 1 }
+        });
+      }
+      query.author = { $in: followingIds };
+    }
 
     // Target academic level filter
     if (level && level !== 'all' && level !== 'All Levels') {
@@ -212,9 +239,10 @@ async function getFeed(req, res, next) {
       query.tags = cleanTag;
     }
 
-    // Keyword search in content or title
-    if (search && search.trim()) {
-      const regex = new RegExp(search.trim(), 'i');
+    // Keyword search in content, title, or course code (escaped to avoid regex errors)
+    if (typeof search === 'string' && search.trim()) {
+      const escapedSearch = search.trim().slice(0, 120).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escapedSearch, 'i');
       andConditions.push({
         $or: [{ content: regex }, { title: regex }, { courseCode: regex }]
       });
@@ -223,10 +251,6 @@ async function getFeed(req, res, next) {
     if (andConditions.length > 0) {
       query.$and = andConditions;
     }
-
-    const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.max(1, Math.min(50, parseInt(limit, 10) || 20));
-    const skip = (pageNum - 1) * limitNum;
 
     // Sort order: pinned posts always at top
     const sortConfig = sort === 'popular'
@@ -302,7 +326,9 @@ async function getPostById(req, res, next) {
     }
 
     // Increment view count asynchronously
-    Post.findByIdAndUpdate(id, { $inc: { viewsCount: 1 } }).exec();
+    Post.findByIdAndUpdate(id, { $inc: { viewsCount: 1 } }).catch((err) => {
+      if (process.env.NODE_ENV !== 'test') console.error('Failed to increment viewsCount:', err.message);
+    });
 
     const currentUserId = req.user ? req.user._id : null;
     const safePost = post.toSafePost(currentUserId);
@@ -473,9 +499,14 @@ async function deletePost(req, res, next) {
     await post.save();
 
     // Decrement author post count (prevent negative)
-    await User.findByIdAndUpdate(post.author, {
-      $inc: { 'stats.postsCount': -1 }
-    });
+    const authorId = post.author && typeof post.author === 'object' ? post.author._id : post.author;
+    const authorDoc = await User.findById(authorId);
+    if (authorDoc) {
+      const currentCount = Number(authorDoc.stats?.postsCount) || 0;
+      await User.findByIdAndUpdate(authorId, {
+        $set: { 'stats.postsCount': Math.max(0, currentCount - 1) }
+      });
+    }
 
     return res.status(200).json({
       success: true,

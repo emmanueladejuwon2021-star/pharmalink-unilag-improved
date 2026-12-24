@@ -251,8 +251,8 @@ export default function AcademicSection({ user, token }) {
 
           <button
             onClick={() => setShowSessionModal(!showSessionModal)}
-            className="auth-tab-btn"
-            style={{ background: '#f1f5f9', padding: '6px 12px', borderRadius: '6px', fontSize: '13px' }}
+            className="btn-secondary"
+            style={{ padding: '6px 12px', fontSize: '13px' }}
             data-testid="toggle-session-modal-btn"
           >
             <Calendar size={14} />
@@ -269,7 +269,7 @@ export default function AcademicSection({ user, token }) {
       ) : null}
 
       {successMsg ? (
-        <div className="alert-box" style={{ background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0' }}>
+        <div className="alert-box success">
           <CheckCircle2 size={16} />
           <span>{successMsg}</span>
         </div>
@@ -277,7 +277,7 @@ export default function AcademicSection({ user, token }) {
 
       {/* Admin Add Course Form */}
       {showAddCourse && isAdmin ? (
-        <div style={{ background: '#f8fafc', border: '1px solid var(--border)', borderRadius: '8px', padding: '16px', marginBottom: '16px' }}>
+        <div style={{ background: 'var(--surface-muted)', border: '1px solid var(--border)', borderRadius: '10px', padding: '16px', marginBottom: '16px' }}>
           <h4 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '12px', color: 'var(--primary)' }}>
             Register Course into BD-Pharm Curriculum
           </h4>
@@ -380,7 +380,7 @@ export default function AcademicSection({ user, token }) {
 
       {/* Admin New Session Form */}
       {showSessionModal && isAdmin ? (
-        <div style={{ background: '#f8fafc', border: '1px solid var(--border)', borderRadius: '8px', padding: '16px', marginBottom: '16px' }}>
+        <div style={{ background: 'var(--surface-muted)', border: '1px solid var(--border)', borderRadius: '10px', padding: '16px', marginBottom: '16px' }}>
           <h4 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '12px', color: 'var(--primary)' }}>
             Configure Active Academic Session
           </h4>
@@ -426,13 +426,13 @@ export default function AcademicSection({ user, token }) {
             onClick={() => setSelectedDept('all')}
             style={{
               padding: '10px 12px',
-              borderRadius: '6px',
+              borderRadius: '8px',
               border: `1px solid ${selectedDept === 'all' ? 'var(--primary)' : 'var(--border)'}`,
-              background: selectedDept === 'all' ? 'var(--primary-light)' : '#fff',
+              background: selectedDept === 'all' ? 'var(--primary-light)' : 'var(--surface)',
               cursor: 'pointer'
             }}
           >
-            <div style={{ fontWeight: 700, fontSize: '12px' }}>All Departments</div>
+            <div style={{ fontWeight: 700, fontSize: '12px', color: 'var(--text-main)' }}>All Departments</div>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Complete faculty curriculum</div>
           </div>
           {departments.map((dept) => (
@@ -441,20 +441,20 @@ export default function AcademicSection({ user, token }) {
               onClick={() => setSelectedDept(selectedDept === dept.code ? 'all' : dept.code)}
               style={{
                 padding: '10px 12px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 border: `1px solid ${selectedDept === dept.code ? 'var(--primary)' : 'var(--border)'}`,
-                background: selectedDept === dept.code ? 'var(--primary-light)' : '#fff',
+                background: selectedDept === dept.code ? 'var(--primary-light)' : 'var(--surface)',
                 cursor: 'pointer'
               }}
               data-testid={`dept-card-${dept.code}`}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontWeight: 700, fontSize: '13px', color: 'var(--primary)' }}>{dept.code}</span>
-                <span style={{ fontSize: '11px', background: '#f1f5f9', padding: '2px 6px', borderRadius: '10px' }}>
+                <span style={{ fontSize: '11px', background: 'var(--surface-subtle)', color: 'var(--text-secondary)', padding: '2px 6px', borderRadius: '10px' }}>
                   {dept.courseCount} courses
                 </span>
               </div>
-              <div style={{ fontSize: '11px', fontWeight: 500, marginTop: '2px', lineHeight: 1.2 }}>
+              <div style={{ fontSize: '11px', fontWeight: 500, marginTop: '2px', lineHeight: 1.2, color: 'var(--text-main)' }}>
                 {dept.name}
               </div>
             </div>
@@ -463,9 +463,9 @@ export default function AcademicSection({ user, token }) {
       </div>
 
       {/* Filter and Search Bar */}
-      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '16px', background: '#f8fafc', padding: '10px', borderRadius: '6px' }}>
+      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '16px', background: 'var(--surface-muted)', border: '1px solid var(--border)', padding: '10px', borderRadius: '10px' }}>
         {/* Level filter */}
-        <div style={{ display: 'flex', gap: '4px' }}>
+        <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
           <button
             onClick={() => setSelectedLevel('all')}
             className={`auth-tab-btn ${selectedLevel === 'all' ? 'active' : ''}`}
@@ -490,7 +490,7 @@ export default function AcademicSection({ user, token }) {
         <select
           value={selectedSemester}
           onChange={(e) => setSelectedSemester(e.target.value)}
-          style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid var(--border)', fontSize: '12px' }}
+          style={{ padding: '5px 8px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)', fontSize: '12px' }}
           data-testid="semester-filter"
         >
           <option value="all">All Semesters</option>
@@ -500,13 +500,13 @@ export default function AcademicSection({ user, token }) {
 
         {/* Keyword Search */}
         <div style={{ position: 'relative', flex: 1, minWidth: '160px' }}>
-          <Search size={14} style={{ position: 'absolute', left: '8px', top: '7px', color: 'var(--text-muted)' }} />
+          <Search size={14} style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
           <input
             type="text"
             placeholder="Search course code or title..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            style={{ width: '100%', padding: '4px 8px 4px 26px', borderRadius: '4px', border: '1px solid var(--border)', fontSize: '12px' }}
+            style={{ width: '100%', padding: '5px 8px 5px 26px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)', fontSize: '12px' }}
             data-testid="course-search-input"
           />
         </div>
@@ -534,10 +534,10 @@ export default function AcademicSection({ user, token }) {
                     {course.code}
                   </span>
                   <div style={{ display: 'flex', gap: '4px' }}>
-                    <span style={{ fontSize: '10px', background: '#dbeafe', color: '#1e40af', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>
+                    <span style={{ fontSize: '10px', background: 'var(--info-bg)', color: 'var(--info-text)', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>
                       {course.units} Units
                     </span>
-                    <span style={{ fontSize: '10px', background: '#e0e7ff', color: '#3730a3', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>
+                    <span style={{ fontSize: '10px', background: 'var(--indigo-bg)', color: 'var(--indigo-text)', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>
                       {course.level}
                     </span>
                   </div>

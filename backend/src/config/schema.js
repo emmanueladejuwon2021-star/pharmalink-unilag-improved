@@ -42,6 +42,11 @@ async function initializeTursoSchema(db) {
     `);
   }
 
+  if (typeof db.batch === 'function') {
+    await db.batch(statements, 'write');
+    return;
+  }
+
   for (const sql of statements) {
     await db.execute(sql);
   }

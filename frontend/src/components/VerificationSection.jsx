@@ -218,14 +218,14 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
   const currentReq = statusData ? statusData.currentRequest : null;
 
   return (
-    <div className="verification-card" data-testid="verification-section">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+    <div className="verification-card" data-testid="verification-section" style={{ marginBottom: 0 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
         <div>
-          <h3 style={{ fontSize: '16px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-main)' }}>
             <ShieldCheck size={18} color="var(--primary)" />
             Student Verification
           </h3>
-          <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+          <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
             Strict community boundary: Only verified 200L–500L Pharmacy students can access vault materials and discussions.
           </p>
         </div>
@@ -260,7 +260,7 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
       ) : null}
 
       {successMsg ? (
-        <div className="alert-box" style={{ background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0' }}>
+        <div className="alert-box success">
           <CheckCircle2 size={16} />
           <span>{successMsg}</span>
         </div>
@@ -300,7 +300,7 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
 
           {/* Pending Details */}
           {currentStatus === 'pending' && currentReq ? (
-            <div style={{ background: '#f8fafc', border: '1px solid var(--border)', borderRadius: '6px', padding: '14px', fontSize: '12px' }}>
+            <div style={{ background: 'var(--surface-muted)', border: '1px solid var(--border)', borderRadius: '8px', padding: '14px', fontSize: '12px' }}>
               <p><strong>Submitted Document:</strong> {currentReq.documentType}</p>
               <p><strong>File Name:</strong> {currentReq.fileName}</p>
               <p><strong>Submitted At:</strong> {new Date(currentReq.createdAt).toLocaleString()}</p>
@@ -396,67 +396,69 @@ export default function VerificationSection({ user, token, onStatusUpdated }) {
               No pending verification requests in the queue.
             </div>
           ) : (
-            <table className="verification-table" data-testid="admin-requests-table">
-              <thead>
-                <tr>
-                  <th>Student Name</th>
-                  <th>Matric No</th>
-                  <th>Level</th>
-                  <th>Document</th>
-                  <th>Submitted</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {adminRequests.map((req) => (
-                  <tr key={req._id}>
-                    <td><strong>{req.fullName}</strong></td>
-                    <td>{req.matricNumber}</td>
-                    <td>{req.level}</td>
-                    <td>{req.documentType}</td>
-                    <td>{new Date(req.createdAt).toLocaleDateString()}</td>
-                    <td>
-                      <div style={{ display: 'flex', gap: '6px' }}>
-                        <button
-                          className="btn-approve"
-                          onClick={() => handleReview(req._id, 'approve')}
-                          data-testid={`approve-btn-${req._id}`}
-                        >
-                          Approve
-                        </button>
-                        <button
-                          className="btn-reject"
-                          onClick={() => setRejectingId(rejectingId === req._id ? null : req._id)}
-                          data-testid={`reject-btn-${req._id}`}
-                        >
-                          Reject
-                        </button>
-                      </div>
-
-                      {rejectingId === req._id ? (
-                        <div style={{ marginTop: '8px', display: 'flex', gap: '4px' }}>
-                          <input
-                            type="text"
-                            placeholder="Rejection reason..."
-                            value={rejectionReason}
-                            onChange={(e) => setRejectionReason(e.target.value)}
-                            style={{ fontSize: '11px', padding: '4px 6px', border: '1px solid var(--border)', borderRadius: '4px', flex: 1 }}
-                            data-testid="rejection-reason-input"
-                          />
+            <div className="verification-table-wrap">
+              <table className="verification-table" data-testid="admin-requests-table">
+                <thead>
+                  <tr>
+                    <th>Student Name</th>
+                    <th>Matric No</th>
+                    <th>Level</th>
+                    <th>Document</th>
+                    <th>Submitted</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {adminRequests.map((req) => (
+                    <tr key={req._id}>
+                      <td><strong>{req.fullName}</strong></td>
+                      <td>{req.matricNumber}</td>
+                      <td>{req.level}</td>
+                      <td>{req.documentType}</td>
+                      <td>{new Date(req.createdAt).toLocaleDateString()}</td>
+                      <td>
+                        <div style={{ display: 'flex', gap: '6px' }}>
                           <button
-                            onClick={() => handleReview(req._id, 'reject')}
-                            style={{ background: 'var(--danger)', color: '#fff', fontSize: '10px', padding: '4px 8px', borderRadius: '4px' }}
-                            data-testid="confirm-reject-btn"
+                            className="btn-approve"
+                            onClick={() => handleReview(req._id, 'approve')}
+                            data-testid={`approve-btn-${req._id}`}
                           >
-                            Confirm
+                            Approve
+                          </button>
+                          <button
+                            className="btn-reject"
+                            onClick={() => setRejectingId(rejectingId === req._id ? null : req._id)}
+                            data-testid={`reject-btn-${req._id}`}
+                          >
+                            Reject
                           </button>
                         </div>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+
+                        {rejectingId === req._id ? (
+                          <div style={{ marginTop: '8px', display: 'flex', gap: '4px' }}>
+                            <input
+                              type="text"
+                              placeholder="Rejection reason..."
+                              value={rejectionReason}
+                              onChange={(e) => setRejectionReason(e.target.value)}
+                              style={{ fontSize: '11px', padding: '4px 6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)', borderRadius: '4px', flex: 1 }}
+                              data-testid="rejection-reason-input"
+                            />
+                            <button
+                              onClick={() => handleReview(req._id, 'reject')}
+                              style={{ background: 'var(--danger)', color: '#fff', fontSize: '10px', padding: '4px 8px', borderRadius: '4px' }}
+                              data-testid="confirm-reject-btn"
+                            >
+                              Confirm
+                            </button>
+                          </div>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       )}

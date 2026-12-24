@@ -1,9 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Megaphone,
   Pin,
-  AlertTriangle,
-  Calendar,
   Plus,
   X,
   Loader2,
@@ -16,7 +14,6 @@ import {
   createAnnouncement,
   togglePinAnnouncement
 } from '../api/announcements';
-import { FALLBACK_ANNOUNCEMENTS } from '../data/mockFallbackData';
 
 const CATEGORIES = [
   'All',
@@ -28,12 +25,25 @@ const CATEGORIES = [
   'Emergency'
 ];
 
+const LONG_BODY_THRESHOLD = 220;
+
+function formatShortDate(dateStr) {
+  if (!dateStr) return '';
+  return new Date(dateStr).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  });
+}
+
 export default function AnnouncementsSection({ user, token }) {
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [expandedIds, setExpandedIds] = useState({});
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
@@ -50,18 +60,32 @@ export default function AnnouncementsSection({ user, token }) {
 
   useEffect(() => {
     loadAnnouncements();
-  }, [selectedCategory]);
+  }, [selectedCategory, token]);
+
+  useEffect(() => {
+    if (!successMsg) return;
+    const timer = setTimeout(() => setSuccessMsg(''), 3500);
+    return () => clearTimeout(timer);
+  }, [successMsg]);
+
+  useEffect(() => {
+    if (!showCreateModal) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setShowCreateModal(false);
+        setFormError('');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showCreateModal]);
 
   async function loadAnnouncements() {
     try {
       setLoading(true);
       setError('');
-      if (token?.startsWith('demo-') || !token) {
-        let list = [...FALLBACK_ANNOUNCEMENTS];
-        if (selectedCategory !== 'All') {
-          list = list.filter((a) => a.category === selectedCategory);
-        }
-        setAnnouncements(list);
+      if (!token || token.startsWith('demo-')) {
+        setAnnouncements([]);
         return;
       }
       const filters = {};
@@ -69,53 +93,39 @@ export default function AnnouncementsSection({ user, token }) {
       const data = await fetchAnnouncements({ ...filters, token });
       setAnnouncements(data.announcements || []);
     } catch (err) {
-      // In offline / static build fallback
-      let list = [...FALLBACK_ANNOUNCEMENTS];
-      if (selectedCategory !== 'All') {
-        list = list.filter((a) => a.category === selectedCategory);
-      }
-      setAnnouncements(list);
+      setAnnouncements([]);
+      setError(err.message || 'Unable to load announcements right now.');
     } finally {
       setLoading(false);
     }
   }
 
+  function resetForm() {
+    setTitle('');
+    setContent('');
+    setCategory('General');
+    setPriority('normal');
+    setTargetLevel('All Levels');
+    setFormError('');
+  }
+
   async function handleCreate(e) {
     e.preventDefault();
-    if (!title.trim() || !content.trim()) return;
+    const trimmedTitle = title.trim();
+    const trimmedContent = content.trim();
+    if (!trimmedTitle || !trimmedContent) {
+      setFormError('Title and announcement content are required.');
+      return;
+    }
 
     try {
       setSubmitting(true);
+      setFormError('');
       setError('');
-      if (token?.startsWith('demo-') || !token) {
-        const newAnn = {
-          _id: 'ann-demo-' + Date.now(),
-          title: title.trim(),
-          content: content.trim(),
-          category,
-          priority,
-          targetLevels: [targetLevel],
-          isPinned: false,
-          author: { fullName: user?.fullName || 'PANS Admin', role: user?.role || 'admin' },
-          officialRole: user?.role === 'pans_exec' ? 'PANS Executive' : 'Administrator',
-          createdAt: new Date().toISOString()
-        };
-        FALLBACK_ANNOUNCEMENTS.unshift(newAnn);
-        setAnnouncements((prev) => [newAnn, ...prev]);
-        setShowCreateModal(false);
-        setTitle('');
-        setContent('');
-        setCategory('General');
-        setPriority('normal');
-        setTargetLevel('All Levels');
-        setSuccessMsg('Announcement published successfully.');
-        setTimeout(() => setSuccessMsg(''), 4000);
-        return;
-      }
       await createAnnouncement(
         {
-          title: title.trim(),
-          content: content.trim(),
+          title: trimmedTitle,
+          content: trimmedContent,
           category,
           priority,
           targetLevels: [targetLevel]
@@ -123,37 +133,11 @@ export default function AnnouncementsSection({ user, token }) {
         { token }
       );
       setShowCreateModal(false);
-      setTitle('');
-      setContent('');
-      setCategory('General');
-      setPriority('normal');
-      setTargetLevel('All Levels');
-      setSuccessMsg('Announcement published successfully.');
-      setTimeout(() => setSuccessMsg(''), 4000);
+      resetForm();
+      setSuccessMsg('Announcement published.');
       loadAnnouncements();
     } catch (err) {
-      const newAnn = {
-        _id: 'ann-demo-' + Date.now(),
-        title: title.trim(),
-        content: content.trim(),
-        category,
-        priority,
-        targetLevels: [targetLevel],
-        isPinned: false,
-        author: { fullName: user?.fullName || 'PANS Admin', role: user?.role || 'admin' },
-        officialRole: user?.role === 'pans_exec' ? 'PANS Executive' : 'Administrator',
-        createdAt: new Date().toISOString()
-      };
-      FALLBACK_ANNOUNCEMENTS.unshift(newAnn);
-      setAnnouncements((prev) => [newAnn, ...prev]);
-      setShowCreateModal(false);
-      setTitle('');
-      setContent('');
-      setCategory('General');
-      setPriority('normal');
-      setTargetLevel('All Levels');
-      setSuccessMsg('Announcement published successfully.');
-      setTimeout(() => setSuccessMsg(''), 4000);
+      setFormError(err.message || 'Failed to publish announcement.');
     } finally {
       setSubmitting(false);
     }
@@ -161,82 +145,150 @@ export default function AnnouncementsSection({ user, token }) {
 
   async function handleTogglePin(id) {
     try {
-      if (token?.startsWith('demo-') || !token) {
-        setAnnouncements((prev) =>
-          prev.map((a) => (a._id === id ? { ...a, isPinned: !a.isPinned } : a))
-        );
-        const found = FALLBACK_ANNOUNCEMENTS.find((a) => a._id === id);
-        if (found) found.isPinned = !found.isPinned;
-        return;
-      }
+      setError('');
       await togglePinAnnouncement(id, { token });
       loadAnnouncements();
     } catch (err) {
-      setAnnouncements((prev) =>
-        prev.map((a) => (a._id === id ? { ...a, isPinned: !a.isPinned } : a))
-      );
-      const found = FALLBACK_ANNOUNCEMENTS.find((a) => a._id === id);
-      if (found) found.isPinned = !found.isPinned;
+      setError(err.message || 'Failed to update pin status.');
     }
   }
 
-  return (
-    <div className="space-y-4" data-testid="announcements-section">
-      {/* Top Banner */}
-      <div className="pans-banner" data-testid="pans-announcements-banner">
-        <div>
-          <div className="pans-banner-title">
-            <Megaphone size={20} color="#fde047" />
-            <span>Official PANS Announcements</span>
+  function toggleExpand(id) {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  const orderedAnnouncements = useMemo(() => {
+    const pinned = announcements.filter((item) => item.isPinned);
+    const regular = announcements.filter((item) => !item.isPinned);
+    return [...pinned, ...regular];
+  }, [announcements]);
+
+  function renderAnnouncementRow(item) {
+    const bodyText = item.content || '';
+    const isLong = bodyText.length > LONG_BODY_THRESHOLD;
+    const isExpanded = Boolean(expandedIds[item._id]);
+    const displayBody = isLong && !isExpanded ? `${bodyText.slice(0, LONG_BODY_THRESHOLD).trimEnd()}…` : bodyText;
+    const isUrgent = item.priority === 'urgent' || item.priority === 'critical';
+
+    return (
+      <article
+        key={item._id}
+        className={`announcement-card ${item.isPinned ? 'pinned' : ''} ${isUrgent ? `priority-${item.priority}` : ''}`}
+        data-testid={`announcement-card-${item._id}`}
+      >
+        <div className="announcement-badges-row">
+          <div className="pans-meta-inline">
+            {item.isPinned && (
+              <span className="badge-pinned" data-testid={`pinned-badge-${item._id}`}>
+                <Pin size={10} /> PINNED
+              </span>
+            )}
+            {item.priority === 'critical' && (
+              <span className="badge-priority-critical">Critical</span>
+            )}
+            {item.priority === 'urgent' && (
+              <span className="badge-priority-urgent">Urgent</span>
+            )}
+            <span className="pans-meta-cat">{item.category}</span>
+            <span aria-hidden="true">·</span>
+            <span>{item.targetLevels?.join(', ') || 'All Levels'}</span>
+            <span aria-hidden="true">·</span>
+            <span>{formatShortDate(item.createdAt)}</span>
           </div>
+
+          {isAuthorizedPublisher && (
+            <button
+              type="button"
+              onClick={() => handleTogglePin(item._id)}
+              className="btn-icon-close"
+              title={item.isPinned ? 'Unpin notice' : 'Pin notice'}
+              aria-label={item.isPinned ? 'Unpin notice' : 'Pin notice'}
+              data-testid={`pin-announcement-btn-${item._id}`}
+            >
+              <Pin
+                size={13}
+                color={item.isPinned ? 'var(--accent)' : 'var(--text-muted)'}
+                fill={item.isPinned ? 'var(--accent)' : 'none'}
+              />
+            </button>
+          )}
+        </div>
+
+        <h3 className="pans-circular-title">{item.title}</h3>
+        <p className="pans-circular-body">{displayBody}</p>
+
+        <div className="pans-circular-footer">
+          <span>
+            {item.author?.fullName || 'PANS Executive'}
+            {item.officialRole ? ` · ${item.officialRole}` : ''}
+          </span>
+          {isLong && (
+            <button
+              type="button"
+              onClick={() => toggleExpand(item._id)}
+              className="pans-read-more-btn"
+            >
+              {isExpanded ? 'Show less' : 'Read more'}
+            </button>
+          )}
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <div className="pans-shell" data-testid="announcements-section">
+      {/* Clean, Flat Header */}
+      <div className="pans-banner" data-testid="pans-announcements-banner">
+        <div style={{ minWidth: 0 }}>
+          <h2 className="pans-banner-title">
+            <Megaphone size={17} color="var(--primary)" />
+            <span>Official PANS Announcements</span>
+          </h2>
           <p className="pans-banner-sub">
-            Authoritative faculty updates, executive communiqués, and official level notices.
+            Faculty notices and executive circulars
           </p>
         </div>
         {isAuthorizedPublisher && (
           <button
-            onClick={() => setShowCreateModal(true)}
+            type="button"
+            onClick={() => {
+              resetForm();
+              setShowCreateModal(true);
+            }}
             data-testid="create-announcement-btn"
-            className="btn-publish-notice"
+            className="btn-primary"
+            style={{ padding: '7px 12px', fontSize: '12px' }}
           >
-            <Plus size={15} /> Publish Notice
+            <Plus size={14} /> Publish Notice
           </button>
         )}
       </div>
 
-      {/* Unverified student prompt */}
+      {/* Quiet single-line verification note */}
       {!isVerified && (
-        <div
-          className="barrier-card"
-          data-testid="unverified-announcements-notice"
-        >
-          <div className="barrier-header">
-            <ShieldCheck size={16} />
-            <span>Student Verification Notice</span>
-          </div>
-          <p style={{ margin: 0, lineHeight: 1.4 }}>
-            Your account is currently <strong>{user?.verificationStatus?.toUpperCase() || 'UNVERIFIED'}</strong>. You can view faculty-wide public circulars, but must complete Student Verification to receive targeted level circulars, vote in elections, or hold executive rep privileges.
-          </p>
+        <div className="pans-verify-note" data-testid="unverified-announcements-notice">
+          <ShieldCheck size={14} style={{ flexShrink: 0 }} />
+          <span>
+            <strong>Student Verification Notice:</strong> Account status is{' '}
+            <strong>{user?.verificationStatus?.toUpperCase() || 'UNVERIFIED'}</strong> — verify your student ID for level-targeted notices.
+          </span>
         </div>
       )}
 
-      {/* Success banner */}
-      {successMsg && (
-        <div
-          className="alert-box"
-          style={{ background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0' }}
-          data-testid="announcements-success"
-        >
-          <CheckCircle2 size={16} />
-          <span>{successMsg}</span>
-        </div>
-      )}
-
-      {/* Category Filter Pills */}
-      <div className="category-pills-bar" data-testid="announcements-categories-bar">
+      {/* Lightweight Underline Category Tabs */}
+      <div
+        className="category-pills-bar"
+        role="tablist"
+        aria-label="Announcement categories"
+        data-testid="announcements-categories-bar"
+      >
         {CATEGORIES.map((cat) => (
           <button
             key={cat}
+            type="button"
+            role="tab"
+            aria-selected={selectedCategory === cat}
             onClick={() => setSelectedCategory(cat)}
             className={`category-pill ${selectedCategory === cat ? 'active' : ''}`}
             data-testid={`announcement-category-${cat}`}
@@ -246,104 +298,49 @@ export default function AnnouncementsSection({ user, token }) {
         ))}
       </div>
 
-      {error && (
-        <div className="alert-box error" data-testid="announcements-error">
-          <AlertCircle size={16} />
-          <span>{error}</span>
+      {/* Alerts */}
+      {successMsg && (
+        <div className="alert-box success" style={{ marginBottom: 0, justifyContent: 'space-between' }} data-testid="announcements-success">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <CheckCircle2 size={15} />
+            <span>{successMsg}</span>
+          </div>
+          <button type="button" onClick={() => setSuccessMsg('')} aria-label="Dismiss" className="btn-icon-close">
+            <X size={14} />
+          </button>
         </div>
       )}
 
-      {/* Announcements Stream */}
-      {loading ? (
-        <div
-          style={{ textAlign: 'center', padding: '40px 0', fontSize: '12px', color: 'var(--text-muted)' }}
-          data-testid="announcements-loading"
-        >
-          <Loader2
-            size={20}
-            className="animate-spin"
-            style={{ animation: 'spin 1s linear infinite', margin: '0 auto 8px auto', display: 'block' }}
-          />
-          Loading official notices...
+      {error && (
+        <div className="alert-box error" style={{ marginBottom: 0, justifyContent: 'space-between' }} data-testid="announcements-error">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <AlertCircle size={15} />
+            <span>{error}</span>
+          </div>
+          <button type="button" onClick={() => setError('')} aria-label="Dismiss" className="btn-icon-close">
+            <X size={14} />
+          </button>
         </div>
-      ) : announcements.length === 0 ? (
-        <div
-          className="card"
-          style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)', fontSize: '13px' }}
-          data-testid="announcements-empty"
-        >
-          <Megaphone size={28} color="#cbd5e1" style={{ margin: '0 auto 10px auto', display: 'block' }} />
-          No official announcements found in this category.
+      )}
+
+      {/* Single Clean Bulletin List */}
+      {loading ? (
+        <div className="pans-empty-state" data-testid="announcements-loading">
+          <Loader2
+            size={18}
+            className="animate-spin"
+            style={{ animation: 'spin 1s linear infinite', margin: '0 auto 6px', display: 'block' }}
+          />
+          Loading notices...
+        </div>
+      ) : orderedAnnouncements.length === 0 ? (
+        <div className="pans-empty-state" data-testid="announcements-empty">
+          <Megaphone size={22} color="var(--text-muted)" style={{ margin: '0 auto 6px', display: 'block', opacity: 0.55 }} />
+          <span>No announcements in {selectedCategory === 'All' ? 'any category' : selectedCategory} yet.</span>
         </div>
       ) : (
-        <div>
-          {announcements.map((item) => (
-            <div
-              key={item._id}
-              className={`announcement-card ${item.isPinned ? 'pinned' : ''}`}
-              data-testid={`announcement-card-${item._id}`}
-            >
-              <div className="announcement-badges-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                  {item.isPinned && (
-                    <span className="badge-pinned" data-testid={`pinned-badge-${item._id}`}>
-                      <Pin size={11} /> PINNED
-                    </span>
-                  )}
-                  {item.priority === 'urgent' && (
-                    <span className="badge-priority-urgent">URGENT</span>
-                  )}
-                  {item.priority === 'critical' && (
-                    <span className="badge-priority-critical">CRITICAL</span>
-                  )}
-                  <span className="badge-category-pans">{item.category}</span>
-                  <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-                    Target: {item.targetLevels?.join(', ') || 'All Levels'}
-                  </span>
-                </div>
-
-                {isAuthorizedPublisher && (
-                  <button
-                    onClick={() => handleTogglePin(item._id)}
-                    className="btn-icon-close"
-                    title={item.isPinned ? 'Unpin notice' : 'Pin notice'}
-                    data-testid={`pin-announcement-btn-${item._id}`}
-                  >
-                    <Pin
-                      size={14}
-                      color={item.isPinned ? '#ca8a04' : 'var(--text-muted)'}
-                      fill={item.isPinned ? '#ca8a04' : 'none'}
-                    />
-                  </button>
-                )}
-              </div>
-
-              <h3 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '6px' }}>
-                {item.title}
-              </h3>
-              <p style={{ fontSize: '13px', color: 'var(--text-main)', whiteSpace: 'pre-wrap', lineHeight: 1.5, margin: 0 }}>
-                {item.content}
-              </p>
-
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  fontSize: '11px',
-                  color: 'var(--text-muted)',
-                  marginTop: '12px',
-                  paddingTop: '8px',
-                  borderTop: '1px solid var(--border)'
-                }}
-              >
-                <span>
-                  By: <strong>{item.author?.fullName || 'PANS Executive'}</strong> ({item.officialRole || 'Official'})
-                </span>
-                <span>{new Date(item.createdAt).toLocaleDateString()}</span>
-              </div>
-            </div>
-          ))}
+        <div className="pans-stream">
+          {orderedAnnouncements.map(renderAnnouncementRow)}
         </div>
       )}
 
@@ -352,25 +349,40 @@ export default function AnnouncementsSection({ user, token }) {
         <div
           className="modal-backdrop"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setShowCreateModal(false);
+            if (e.target === e.currentTarget) {
+              setShowCreateModal(false);
+              setFormError('');
+            }
           }}
         >
           <div className="modal-container" data-testid="create-announcement-modal">
             <div className="modal-header">
               <div className="modal-title">
-                <Megaphone size={16} color="var(--primary, #047857)" />
+                <Megaphone size={16} color="var(--primary)" />
                 <span>Publish Official Announcement</span>
               </div>
               <button
-                onClick={() => setShowCreateModal(false)}
+                type="button"
+                onClick={() => {
+                  setShowCreateModal(false);
+                  setFormError('');
+                }}
                 className="btn-icon-close"
+                aria-label="Close modal"
                 data-testid="close-announcement-modal-btn"
               >
                 <X size={16} />
               </button>
             </div>
 
-            <form onSubmit={handleCreate} className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form onSubmit={handleCreate} className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {formError && (
+                <div className="alert-box error" style={{ marginBottom: 0, fontSize: '12px' }}>
+                  <AlertCircle size={14} style={{ flexShrink: 0 }} />
+                  <span>{formError}</span>
+                </div>
+              )}
+
               <div className="form-group">
                 <label>Notice Title</label>
                 <input
@@ -430,14 +442,16 @@ export default function AnnouncementsSection({ user, token }) {
                 <label>Announcement Content</label>
                 <textarea
                   required
-                  rows={5}
+                  rows={4}
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   placeholder="Full text of the circular, resolution, or official announcement..."
                   style={{
-                    padding: '8px 12px',
+                    padding: '8px 10px',
                     border: '1px solid var(--border)',
-                    borderRadius: '6px',
+                    borderRadius: '8px',
+                    background: 'var(--input-bg)',
+                    color: 'var(--text-main)',
                     fontSize: '13px',
                     lineHeight: 1.45,
                     resize: 'vertical'
@@ -446,12 +460,14 @@ export default function AnnouncementsSection({ user, token }) {
                 />
               </div>
 
-              <div className="modal-footer" style={{ margin: '8px -18px -16px -18px' }}>
+              <div className="modal-footer" style={{ margin: '6px -18px -16px -18px' }}>
                 <button
                   type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="auth-tab-btn"
-                  style={{ width: 'auto', padding: '6px 14px' }}
+                  onClick={() => {
+                    setShowCreateModal(false);
+                    setFormError('');
+                  }}
+                  className="btn-secondary"
                   data-testid="cancel-announcement-btn"
                 >
                   Cancel
@@ -459,8 +475,7 @@ export default function AnnouncementsSection({ user, token }) {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="submit-button"
-                  style={{ margin: 0, padding: '7px 16px', display: 'flex', alignItems: 'center', gap: '6px' }}
+                  className="btn-primary"
                   data-testid="submit-announcement-btn"
                 >
                   {submitting && <Loader2 size={14} className="animate-spin" />}

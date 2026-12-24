@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Flag, X, AlertTriangle, Loader2, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { submitReport } from '../api/reports';
 
@@ -25,6 +25,24 @@ export default function ReportModal({
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setReason('misinformation');
+      setDescription('');
+      setError('');
+      setSuccessMsg('');
+    }
+  }, [isOpen, contentId, contentType]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -112,9 +130,9 @@ export default function ReportModal({
               style={{
                 textAlign: 'center',
                 padding: '24px 16px',
-                background: '#ecfdf5',
-                color: '#065f46',
-                border: '1px solid #a7f3d0',
+                background: 'var(--success-bg)',
+                color: 'var(--success-text)',
+                border: '1px solid var(--success-border)',
                 borderRadius: '8px',
                 fontSize: '13px',
                 fontWeight: 600

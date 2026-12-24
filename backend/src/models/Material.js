@@ -5,6 +5,13 @@ const Material = createTursoModel('materials', {
     if (doc.viewsCount === undefined) doc.viewsCount = 0;
     if (doc.downloadsCount === undefined) doc.downloadsCount = 0;
     if (doc.isDeleted === undefined) doc.isDeleted = false;
+    if (doc.isVerifiedOfficial === undefined) doc.isVerifiedOfficial = false;
+    if (doc.sourceType !== 'official' && doc.sourceType !== 'unofficial') {
+      doc.sourceType = doc.isVerifiedOfficial ? 'official' : 'unofficial';
+    }
+    if (doc.sourceAttribution === undefined || doc.sourceAttribution === null) {
+      doc.sourceAttribution = '';
+    }
   },
   methods: {
     toSafeMaterial(currentUserId) {

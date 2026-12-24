@@ -317,8 +317,8 @@ export default function SearchModal({
                         <span
                           style={{
                             fontSize: '10px',
-                            background: '#eff6ff',
-                            color: '#1d4ed8',
+                            background: 'var(--info-bg)',
+                            color: 'var(--info-text)',
                             padding: '1px 5px',
                             borderRadius: '4px',
                             fontFamily: 'monospace',

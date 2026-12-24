@@ -1,47 +1,71 @@
-# Deployment Guide — PharmaLink UNILAG
+# Deployment Guide — BD-Pharm (PharmaLink UNILAG)
 
-## 1. Environment Variables
-Copy `.env.example` to `.env` (or configure in your hosting dashboard).
+## 1. Database Setup (Turso / libSQL)
 
-Required in `NODE_ENV=production`:
-- `MONGODB_URI` — MongoDB Atlas or self-hosted MongoDB connection string.
-- `JWT_SECRET` — strong random string (at least 32 characters). The server refuses to start in production if this is missing or left at the dev default.
-- `CLIENT_URL` — allowed frontend origin for CORS (e.g. `https://pharmalink-unilag.vercel.app`).
+BD-Pharm uses **Turso (libSQL)** and automatically creates all required tables and indexes on first connection (`backend/src/config/schema.js`).
 
-Optional:
-- `STORAGE_PROVIDER` — `local` (default), `s3`, or `cloudinary`.
-  - For `local`, files are written to `UPLOAD_DIR` (default `./uploads`) and served at `/uploads/...`.
-  - For `s3` or `cloudinary`, install the corresponding SDK (`@aws-sdk/client-s3` or `cloudinary`), wire up the adapter in `backend/src/services/storageService.js`, and set the credentials listed in `.env.example`.
-- `MAX_FILE_SIZE_BYTES` — max upload size (default `20971520` = 20 MB).
-- `PUBLIC_BASE_URL` — optional public prefix for returned file URLs.
-- `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX` — rate limiter tuning.
-- `VITE_API_URL` — frontend API base URL (e.g. `https://pharmalink-unilag-api.onrender.com/api`).
+### Option A: Turso Dashboard (Web)
+1. Sign in at [app.turso.tech](https://app.turso.tech) and open your database (e.g. `pharma-link-unilag`).
+2. Copy the **Database URL** — it must have the exact form:
+   `libsql://<database-name>-<org>.<region>.turso.io`
+   *(Double-check that `.turso.io` appears only once.)*
+3. Click **Create Token** (Read & Write), set an expiration (or Never), and copy the generated token immediately.
 
-## 2. Docker Compose (Local / VPS)
+### Option B: Turso CLI
 ```bash
-export JWT_SECRET="$(openssl rand -hex 32)"
-docker compose up --build -d
+# Install Turso CLI (macOS / Linux)
+curl -sSfL https://get.tur.so/install.sh | bash
+
+# Sign in
+turso auth login
+
+# View database URL
+turso db show pharma-link-unilag --url
+
+# Generate an auth token
+turso db tokens create pharma-link-unilag
 ```
-- Frontend: `http://localhost:3000`
-- Backend API: `http://localhost:5000/api/health`
-- MongoDB: `localhost:27017`
 
-Persistent volumes are mounted for MongoDB (`mongo_data`) and local uploads (`uploads_data`).
+### Local `.env` Setup
+Create a `.env` file in the repository root (never commit `.env` to Git):
+```env
+TURSO_DATABASE_URL=libsql://<your-database>.turso.io
+TURSO_AUTH_TOKEN=<your-turso-auth-token>
+JWT_SECRET=<at-least-32-character-random-secret>
+NODE_ENV=development
+```
 
-## 3. Cloud Deployment (Render + Vercel + MongoDB Atlas)
-1. **Database**: Provision a MongoDB Atlas cluster and copy the connection string as `MONGODB_URI`.
-2. **Backend (Render)**:
-   - Connect the repository; Render detects `render.yaml`.
-   - Set `MONGODB_URI` and `CLIENT_URL` (your Vercel URL).
-   - Health check path is `/api/health`.
-   - Note: Render's free tier has an ephemeral filesystem; switch `STORAGE_PROVIDER` to S3 or Cloudinary for persistent file uploads.
-3. **Frontend (Vercel)**:
-   - Import the repository; Vercel uses `vercel.json`.
-   - Set `VITE_API_URL` to `https://<your-render-service>.onrender.com/api`.
-   - Deploy.
+---
 
-## 4. CI
-`.github/workflows/ci.yml` runs on pushes and pull requests to `main`:
-- `npm ci`
-- `npm run build --workspace=frontend`
-- `npm test --workspace=backend --if-present`
+## 2. Full-Stack Deployment on Netlify (Frontend + Express API + Turso)
+
+This repository is pre-configured for full-stack Netlify deployment via `netlify.toml` and `netlify/functions/api.js`:
+- **Frontend SPA** builds to `frontend/dist`.
+- **Backend Express API** runs on **Netlify Functions** (`/.netlify/functions/api`), with `/api/*` routed automatically.
+- **Database** connects remotely to Turso over HTTPS/libSQL on cold start and initializes all tables in a single batched round-trip.
+
+### Step-by-Step Netlify Setup
+1. Push this repository to GitHub.
+2. In [app.netlify.com](https://app.netlify.com), click **Add new site -> Import an existing project** and select your GitHub repository.
+3. Netlify reads `netlify.toml` automatically:
+   - **Build command**: `npm run build --workspace=@pharmalink/frontend`
+   - **Publish directory**: `frontend/dist`
+   - **Functions directory**: `netlify/functions`
+4. Open **Site configuration -> Environment variables -> Add a variable** and set:
+   - `NODE_ENV` = `production`
+   - `TURSO_DATABASE_URL` = `libsql://<your-database>.turso.io`
+   - `TURSO_AUTH_TOKEN` = `<your-turso-token>` (mark as **Secret**)
+   - `JWT_SECRET` = strong random 32+ character string (generate with `openssl rand -hex 32`, mark as **Secret**)
+   - `CLIENT_URL` = `https://<your-site-name>.netlify.app` *(optional; Netlify's `URL` env var is also allowed automatically)*
+   - `ADMIN_EMAIL` = your admin email *(optional)*
+5. Click **Deploy site** (or **Trigger deploy -> Clear cache and deploy site** after adding variables).
+6. Verify deployment by opening:
+   `https://<your-site-name>.netlify.app/api/health`
+   Confirm `"connected": true` and `"mode": "turso-remote"`.
+
+> **Note on File Uploads on Netlify**: Netlify Functions use an ephemeral `/tmp` filesystem. External PDF/Drive links in the Materials Vault persist permanently in Turso. For permanent direct file uploads in production, configure S3 or Cloudinary (`STORAGE_PROVIDER=s3` or `cloudinary`).
+
+---
+
+## 3. Environment Variables Reference
+See `.env.example` for all supported server-side and build-time variables. Never prefix database tokens or `JWT_SECRET` with `VITE_`.

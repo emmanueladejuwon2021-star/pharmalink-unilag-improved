@@ -12,7 +12,9 @@ import {
   CheckCircle2,
   Search,
   ShieldAlert,
-  Trophy
+  Trophy,
+  Sun,
+  Moon
 } from 'lucide-react';
 import AuthModal from './components/AuthModal';
 import VerificationSection from './components/VerificationSection';
@@ -48,6 +50,29 @@ export default function App() {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isSupportOpen, setIsSupportOpen] = useState(false);
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem('pharmalink_theme');
+      if (saved === 'light' || saved === 'dark') return saved;
+      if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)')?.matches) {
+        return 'dark';
+      }
+    } catch (_) {}
+    return 'light';
+  });
+
+  useEffect(() => {
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    document.documentElement.style.colorScheme = theme;
+    try {
+      localStorage.setItem('pharmalink_theme', theme);
+    } catch (_) {}
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
   useEffect(() => {
     fetch('/api/health')
@@ -148,48 +173,42 @@ export default function App() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div className="header-actions">
+          {/* Light / Dark Mode Toggle */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            data-testid="theme-toggle-btn"
+            className="header-icon-btn"
+            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          >
+            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+            <span className="theme-label">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+          </button>
+
           {user ? (
             <>
               {/* Global Search Button */}
               <button
                 onClick={() => setIsSearchOpen(true)}
                 data-testid="header-search-btn"
-                className="action-btn"
+                className="header-icon-btn"
                 title="Search (Posts, Vault, Students)"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  background: 'var(--surface-raised, rgba(255,255,255,0.06))',
-                  padding: '6px 12px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border)',
-                  fontSize: '12px',
-                  cursor: 'pointer'
-                }}
+                aria-label="Search BD-Pharm"
               >
-                <Search size={14} />
-                <span className="search-hint">Search BD-Pharm</span>
+                <Search size={15} />
+                <span className="search-hint">Search</span>
               </button>
 
               {/* Notifications Button */}
               <button
                 onClick={() => setIsNotificationsOpen(true)}
                 data-testid="header-notifications-btn"
-                className="action-btn"
+                className="header-icon-btn"
                 title="Notifications"
-                style={{
-                  position: 'relative',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: 'transparent',
-                  padding: '6px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border)',
-                  cursor: 'pointer'
-                }}
+                aria-label="Notifications"
+                style={{ position: 'relative' }}
               >
                 <Bell size={16} />
                 {unreadNotifCount > 0 && (
@@ -199,12 +218,13 @@ export default function App() {
                       position: 'absolute',
                       top: '-4px',
                       right: '-4px',
-                      background: 'var(--danger, #ef4444)',
+                      background: 'var(--danger)',
                       color: '#ffffff',
                       fontSize: '10px',
                       fontWeight: 700,
                       borderRadius: '999px',
-                      padding: '1px 5px'
+                      padding: '1px 5px',
+                      lineHeight: 1.2
                     }}
                   >
                     {unreadNotifCount}
@@ -224,7 +244,9 @@ export default function App() {
                   {(user.fullName || 'U').charAt(0).toUpperCase()}
                 </span>
                 <span className="user-pill-name">
-                  <strong>{(user.fullName || '').replace(/\s*\(Demo Student\)\s*/i, '')}</strong>
+                  <strong className="user-badge-text">
+                    {(user.fullName || '').replace(/\s*\(Demo Student\)\s*/i, '')}
+                  </strong>
                   <span className="user-pill-level">{user.level}</span>
                 </span>
                 {user.verificationStatus === 'verified' && (
@@ -389,13 +411,14 @@ export default function App() {
 
         {/* Content */}
         <main className="main-content">
-          <div className="notice-box">
-            <strong>Welcome to BD-Pharm:</strong> A dedicated, private academic and social network
-            restricted strictly to verified 200L–500L Pharmacy students at the University of Lagos.
-          </div>
-
           {!user ? (
-            <AuthModal onAuthSuccess={handleAuthSuccess} />
+            <>
+              <div className="notice-box">
+                <strong>Welcome to BD-Pharm:</strong> A dedicated, private academic and social network
+                restricted strictly to verified 200L–500L Pharmacy students at the University of Lagos.
+              </div>
+              <AuthModal onAuthSuccess={handleAuthSuccess} />
+            </>
           ) : (
             <div>
               {/* Verification Section */}
@@ -412,19 +435,17 @@ export default function App() {
 
               {/* User Profile, Student Directory & Verification */}
               {activeView === 'profile' && (
-                <div>
+                <div className="profile-shell">
                   <ProfileSection
                     user={user}
                     token={token}
                     onProfileUpdated={(updatedUser) => setUser(updatedUser)}
                   />
-                  <div style={{ marginTop: '16px' }}>
-                    <VerificationSection
-                      user={user}
-                      token={token}
-                      onStatusUpdated={handleStatusUpdated}
-                    />
-                  </div>
+                  <VerificationSection
+                    user={user}
+                    token={token}
+                    onStatusUpdated={handleStatusUpdated}
+                  />
                 </div>
               )}
 
@@ -432,13 +453,8 @@ export default function App() {
               {activeView === 'vault' && (
                 <div>
                   <div
-                    style={{
-                      display: 'inline-flex',
-                      background: '#f1f5f9',
-                      borderRadius: '999px',
-                      padding: '3px',
-                      marginBottom: '14px'
-                    }}
+                    className="segmented-tabs"
+                    style={{ marginBottom: '10px' }}
                     role="tablist"
                     aria-label="Vault sections"
                   >
@@ -447,17 +463,7 @@ export default function App() {
                       role="tab"
                       aria-selected={vaultTab === 'materials'}
                       onClick={() => setVaultTab('materials')}
-                      style={{
-                        background: vaultTab === 'materials' ? '#fff' : 'none',
-                        border: 'none',
-                        padding: '7px 16px',
-                        borderRadius: '999px',
-                        fontSize: '13px',
-                        fontWeight: vaultTab === 'materials' ? 600 : 500,
-                        cursor: 'pointer',
-                        color: vaultTab === 'materials' ? 'var(--primary)' : 'var(--text-muted)',
-                        whiteSpace: 'nowrap'
-                      }}
+                      className={`segmented-tab-btn ${vaultTab === 'materials' ? 'active' : ''}`}
                     >
                       Materials
                     </button>
@@ -466,17 +472,7 @@ export default function App() {
                       role="tab"
                       aria-selected={vaultTab === 'courses'}
                       onClick={() => setVaultTab('courses')}
-                      style={{
-                        background: vaultTab === 'courses' ? '#fff' : 'none',
-                        border: 'none',
-                        padding: '7px 16px',
-                        borderRadius: '999px',
-                        fontSize: '13px',
-                        fontWeight: vaultTab === 'courses' ? 600 : 500,
-                        cursor: 'pointer',
-                        color: vaultTab === 'courses' ? 'var(--primary)' : 'var(--text-muted)',
-                        whiteSpace: 'nowrap'
-                      }}
+                      className={`segmented-tab-btn ${vaultTab === 'courses' ? 'active' : ''}`}
                     >
                       Courses
                     </button>
@@ -506,7 +502,7 @@ export default function App() {
                 <div>
                   <FeedSection user={user} token={token} />
 
-                  <div className="card" data-testid="authenticated-dashboard" style={{ marginTop: '16px' }}>
+                  <div className="card" data-testid="authenticated-dashboard" style={{ marginTop: '10px', marginBottom: 0 }}>
                     <h2 className="card-title">Welcome back, {user.fullName}!</h2>
                     <p className="card-subtitle">
                       Academic Level: <strong>{user.level}</strong> &bull; Verification Status:{' '}
@@ -522,28 +518,48 @@ export default function App() {
                     </p>
 
                     <div className="feature-grid">
-                      <div className="feature-box">
+                      <button
+                        type="button"
+                        className="feature-box feature-box-btn"
+                        onClick={() => setActiveView('pans')}
+                        data-testid="home-shortcut-pans"
+                      >
                         <h4>PANS Announcements</h4>
                         <p>
                           Stay informed with official faculty news, election circulars, and level representative updates.
                         </p>
-                      </div>
+                      </button>
 
-                      <div className="feature-box">
+                      <button
+                        type="button"
+                        className="feature-box feature-box-btn"
+                        onClick={() => setIsSearchOpen(true)}
+                        data-testid="home-shortcut-search"
+                      >
                         <h4>Global Search & Discovery</h4>
                         <p>
                           Instantly find lecture notes, past questions, and fellow pharmacy students across 200L to 500L.
                         </p>
-                      </div>
+                      </button>
 
-                      <div className="feature-box">
+                      <button
+                        type="button"
+                        className="feature-box feature-box-btn"
+                        onClick={() => setActiveView('vault')}
+                        data-testid="home-shortcut-vault"
+                      >
                         <h4>Materials Vault</h4>
                         <p>
                           Access verified pharmacy lecture notes, past questions, lab resources, and summary sheets.
                         </p>
-                      </div>
+                      </button>
 
-                      <div className="feature-box">
+                      <button
+                        type="button"
+                        className="feature-box feature-box-btn"
+                        onClick={() => setActiveView('verification')}
+                        data-testid="home-shortcut-verification"
+                      >
                         <h4>Student Verification</h4>
                         <p>
                           Current status:{' '}
@@ -552,7 +568,7 @@ export default function App() {
                           </strong>.
                           Submit your UNILAG ID card or signed course form for community privileges.
                         </p>
-                      </div>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -591,8 +607,9 @@ export default function App() {
 
       {/* Mobile Bottom Navigation Bar */}
       {user && (
-        <nav className="mobile-nav" data-testid="mobile-nav">
+        <nav className="mobile-nav" data-testid="mobile-nav" aria-label="Mobile navigation">
           <button
+            type="button"
             onClick={() => setActiveView('feed')}
             className={`mobile-nav-link ${activeView === 'feed' ? 'active' : ''}`}
             data-testid="mobile-nav-feed"
@@ -601,6 +618,7 @@ export default function App() {
             <span>Feed</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveView('vault')}
             className={`mobile-nav-link ${activeView === 'vault' ? 'active' : ''}`}
             data-testid="mobile-nav-vault"
@@ -609,6 +627,16 @@ export default function App() {
             <span>Vault</span>
           </button>
           <button
+            type="button"
+            onClick={() => setActiveView('quizzes')}
+            className={`mobile-nav-link ${activeView === 'quizzes' ? 'active' : ''}`}
+            data-testid="mobile-nav-quizzes"
+          >
+            <Layers />
+            <span>Quizzes</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveView('pans')}
             className={`mobile-nav-link ${activeView === 'pans' ? 'active' : ''}`}
             data-testid="mobile-nav-pans"
@@ -617,6 +645,7 @@ export default function App() {
             <span>PANS</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveView('profile')}
             className={`mobile-nav-link ${activeView === 'profile' ? 'active' : ''}`}
             data-testid="mobile-nav-profile"
@@ -626,6 +655,7 @@ export default function App() {
           </button>
           {isStaff && (
             <button
+              type="button"
               onClick={() => setActiveView('admin')}
               className={`mobile-nav-link ${activeView === 'admin' ? 'active' : ''}`}
               data-testid="mobile-nav-admin"

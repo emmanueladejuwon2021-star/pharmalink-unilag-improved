@@ -317,6 +317,7 @@ export default function AdminConsole({ token, currentUser }) {
         style={{
           background: '#0f172a',
           color: '#ffffff',
+          border: '1px solid var(--border)',
           borderRadius: '10px',
           padding: '16px',
           marginBottom: '20px'
@@ -398,8 +399,7 @@ export default function AdminConsole({ token, currentUser }) {
       {/* Success & Error Banners */}
       {successMsg && (
         <div
-          className="alert-box"
-          style={{ background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0' }}
+          className="alert-box success"
           data-testid="admin-success"
         >
           <CheckCircle2 size={16} />
@@ -462,7 +462,8 @@ export default function AdminConsole({ token, currentUser }) {
                       style={{
                         fontFamily: 'monospace',
                         fontSize: '11px',
-                        background: '#f1f5f9',
+                        background: 'var(--surface-subtle)',
+                        color: 'var(--text-secondary)',
                         padding: '1px 5px',
                         borderRadius: '4px'
                       }}
@@ -534,8 +535,10 @@ export default function AdminConsole({ token, currentUser }) {
                 flex: 1,
                 padding: '8px 12px',
                 border: '1px solid var(--border)',
-                borderRadius: '6px',
-                fontSize: '13px'
+                borderRadius: '8px',
+                fontSize: '13px',
+                background: 'var(--input-bg)',
+                color: 'var(--text-main)'
               }}
               data-testid="user-search-input"
             />
@@ -571,8 +574,8 @@ export default function AdminConsole({ token, currentUser }) {
                       {u.isSuspended && (
                         <span
                           style={{
-                            background: '#fee2e2',
-                            color: '#991b1b',
+                            background: 'var(--error-bg)',
+                            color: 'var(--error-text)',
                             fontSize: '10px',
                             fontWeight: 700,
                             padding: '1px 5px',
@@ -594,10 +597,11 @@ export default function AdminConsole({ token, currentUser }) {
                       onChange={(e) => handleRoleChange(u._id, e.target.value)}
                       style={{
                         padding: '4px 8px',
-                        borderRadius: '4px',
+                        borderRadius: '6px',
                         border: '1px solid var(--border)',
                         fontSize: '11px',
-                        background: '#ffffff'
+                        background: 'var(--input-bg)',
+                        color: 'var(--text-main)'
                       }}
                       data-testid={`role-select-${u._id}`}
                     >
@@ -613,9 +617,9 @@ export default function AdminConsole({ token, currentUser }) {
                       title={u.isSuspended ? 'Reinstate student account' : 'Suspend student account'}
                       style={{
                         padding: '5px 8px',
-                        borderRadius: '4px',
-                        background: u.isSuspended ? '#ecfdf5' : '#fee2e2',
-                        color: u.isSuspended ? '#047857' : '#ef4444',
+                        borderRadius: '6px',
+                        background: u.isSuspended ? 'var(--success-bg)' : 'var(--error-bg)',
+                        color: u.isSuspended ? 'var(--success-text)' : 'var(--error-text)',
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
@@ -661,21 +665,21 @@ export default function AdminConsole({ token, currentUser }) {
                 style={{
                   padding: '12px 14px',
                   border: '1px solid var(--border)',
-                  borderRadius: '8px',
-                  background: '#ffffff',
+                  borderRadius: '10px',
+                  background: 'var(--surface)',
                   marginBottom: '10px'
                 }}
                 data-testid={`report-item-${rep._id}`}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px', flexWrap: 'wrap', gap: '6px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <span
                       style={{
                         fontSize: '10px',
                         fontWeight: 700,
                         textTransform: 'uppercase',
-                        color: '#991b1b',
-                        background: '#fee2e2',
+                        color: 'var(--error-text)',
+                        background: 'var(--error-bg)',
                         padding: '2px 6px',
                         borderRadius: '4px'
                       }}
@@ -697,11 +701,11 @@ export default function AdminConsole({ token, currentUser }) {
                       fontSize: '12px',
                       color: 'var(--text-main)',
                       fontStyle: 'italic',
-                      background: '#f8fafc',
+                      background: 'var(--surface-muted)',
                       padding: '8px 12px',
                       borderRadius: '6px',
                       margin: '6px 0',
-                      borderLeft: '3px solid #f87171'
+                      borderLeft: '3px solid var(--danger)'
                     }}
                   >
                     "{rep.description}"
@@ -714,9 +718,9 @@ export default function AdminConsole({ token, currentUser }) {
                     disabled={processingId === rep._id}
                     style={{
                       padding: '5px 12px',
-                      background: '#f1f5f9',
+                      background: 'var(--surface-subtle)',
                       color: 'var(--text-muted)',
-                      borderRadius: '4px',
+                      borderRadius: '6px',
                       fontSize: '11px',
                       fontWeight: 600,
                       cursor: 'pointer'

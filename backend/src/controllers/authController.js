@@ -1,10 +1,24 @@
 const User = require('../models/User');
+const config = require('../config');
 const { generateToken } = require('../utils/token');
 const {
   isValidUnilagEmail,
   isValidMatricNumber,
   isValidLevel
 } = require('@pharmalink/shared');
+
+function getConfiguredAdminEmails() {
+  return String(process.env.ADMIN_EMAIL || '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function isConfiguredAdminEmail(email) {
+  const normalized = String(email || '').trim().toLowerCase();
+  if (!normalized) return false;
+  return getConfiguredAdminEmails().includes(normalized);
+}
 
 /**
  * Register a new UNILAG Pharmacy student account
@@ -54,8 +68,10 @@ async function register(req, res, next) {
       });
     }
 
+    const normalizedEmail = email.toLowerCase().trim();
+
     // Check for existing user with same email
-    const existingEmail = await User.findOne({ email: email.toLowerCase().trim() });
+    const existingEmail = await User.findOne({ email: normalizedEmail });
     if (existingEmail) {
       return res.status(409).json({
         success: false,
@@ -72,13 +88,26 @@ async function register(req, res, next) {
       });
     }
 
+    const configuredAdmins = getConfiguredAdminEmails();
+    let grantInitialAdmin = isConfiguredAdminEmail(normalizedEmail);
+
+    // In local development only, if ADMIN_EMAIL is not configured and DB has no users yet,
+    // bootstrap the first account as verified admin so all features can be tested immediately.
+    if (!grantInitialAdmin && config.env === 'development' && configuredAdmins.length === 0) {
+      const totalUsers = await User.countDocuments({});
+      if (totalUsers === 0) {
+        grantInitialAdmin = true;
+      }
+    }
+
     // Create user
     const user = new User({
       fullName: fullName.trim(),
-      email: email.toLowerCase().trim(),
+      email: normalizedEmail,
       matricNumber: matricNumber.trim(),
       level,
-      password
+      password,
+      ...(grantInitialAdmin ? { role: 'admin', verificationStatus: 'verified' } : {})
     });
 
     await user.save();
@@ -87,7 +116,9 @@ async function register(req, res, next) {
 
     res.status(201).json({
       success: true,
-      message: 'Account created successfully. Awaiting student verification.',
+      message: grantInitialAdmin
+        ? 'Admin account created and verified.'
+        : 'Account created successfully. Awaiting student verification.',
       token,
       user: user.toSafeObject()
     });
@@ -134,6 +165,11 @@ async function login(req, res, next) {
         success: false,
         message: 'Invalid login credentials.'
       });
+    }
+
+    if (isConfiguredAdminEmail(user.email) && (user.role !== 'admin' || user.verificationStatus !== 'verified')) {
+      user.role = 'admin';
+      user.verificationStatus = 'verified';
     }
 
     user.lastLoginAt = new Date();

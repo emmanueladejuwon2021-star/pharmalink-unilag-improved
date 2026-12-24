@@ -332,202 +332,205 @@ export default function ProfileSection({ user, token, onProfileUpdated }) {
       .toUpperCase();
   };
 
-  return (
-    <div className="card" data-testid="profile-section">
-      {/* Header and Tabs */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
-        <div>
-          <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <UserIcon size={20} color="var(--primary)" />
-            Student Profile & Directory
-          </h2>
-          <p className="card-subtitle" style={{ marginBottom: 0 }}>
-            Verified pharmacy student identities, academic departments, research interests, and faculty peer directory.
-          </p>
-        </div>
+  const deptName = DEPARTMENTS.find((d) => d.code === profile?.department)?.name || '';
+  const linkedinHref = profile?.socialLinks?.linkedin
+    ? (/^https?:\/\//i.test(profile.socialLinks.linkedin) ? profile.socialLinks.linkedin : `https://${profile.socialLinks.linkedin}`)
+    : null;
+  const twitterHandle = profile?.socialLinks?.twitter?.trim();
+  const twitterHref = twitterHandle
+    ? (/^https?:\/\//i.test(twitterHandle) ? twitterHandle : `https://x.com/${twitterHandle.replace(/^@/, '')}`)
+    : null;
 
-        <div className="auth-tabs" style={{ marginBottom: 0 }}>
+  return (
+    <div className="profile-shell" data-testid="profile-section">
+      {/* Top Switcher & Edit Action Row */}
+      <div className="profile-top-row">
+        <div className="segmented-tabs" role="tablist" aria-label="Profile views">
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'me'}
             onClick={() => setActiveTab('me')}
-            className={`auth-tab-btn ${activeTab === 'me' ? 'active' : ''}`}
+            className={`segmented-tab-btn ${activeTab === 'me' ? 'active' : ''}`}
             data-testid="tab-my-profile"
           >
+            <UserIcon size={14} />
             My Identity
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'directory'}
             onClick={() => setActiveTab('directory')}
-            className={`auth-tab-btn ${activeTab === 'directory' ? 'active' : ''}`}
+            className={`segmented-tab-btn ${activeTab === 'directory' ? 'active' : ''}`}
             data-testid="tab-directory"
           >
-            <Users size={14} /> Student Directory
+            <Users size={14} />
+            Student Directory
           </button>
         </div>
+
+        {activeTab === 'me' && (
+          <button
+            type="button"
+            onClick={() => setEditing(!editing)}
+            className={editing ? 'btn-secondary' : 'btn-primary'}
+            data-testid="edit-profile-btn"
+          >
+            <Edit3 size={14} />
+            {editing ? 'Cancel Edit' : 'Edit Profile'}
+          </button>
+        )}
       </div>
 
       {error ? (
-        <div className="alert-box error" data-testid="profile-error" style={{ marginBottom: '16px' }}>
+        <div className="alert-box error" data-testid="profile-error" style={{ marginBottom: 0 }}>
           <AlertCircle size={16} />
           <span>{error}</span>
         </div>
       ) : null}
 
       {successMsg ? (
-        <div className="alert-box" style={{ background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', marginBottom: '16px' }}>
+        <div className="alert-box success" style={{ marginBottom: 0 }}>
           <CheckCircle2 size={16} />
           <span>{successMsg}</span>
         </div>
       ) : null}
 
-      {/* Tab 1: My Profile */}
+      {/* Tab 1: My Identity */}
       {activeTab === 'me' ? (
-        <div>
-          <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap', alignItems: 'flex-start', background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid var(--border)' }}>
-            {/* Avatar Badge */}
-            <div
-              style={{
-                width: '64px',
-                height: '64px',
-                borderRadius: '50%',
-                background: 'var(--primary)',
-                color: '#fff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '22px',
-                fontWeight: 700,
-                position: 'relative'
-              }}
-              data-testid="profile-avatar"
-            >
-              {getInitials(profile?.fullName)}
-              {profile?.verificationStatus === 'verified' && (
-                <span
-                  title="Verified Student"
-                  style={{
-                    position: 'absolute',
-                    bottom: '-2px',
-                    right: '-2px',
-                    background: '#fff',
-                    borderRadius: '50%',
-                    display: 'flex'
-                  }}
-                >
-                  <CheckCircle2 size={18} color="var(--success)" fill="#fff" />
-                </span>
-              )}
-            </div>
-
-            {/* Profile Info */}
-            <div style={{ flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-main)' }} data-testid="profile-full-name">
-                  {profile?.fullName}
-                </h3>
-                <span style={{ fontSize: '11px', background: '#e0e7ff', color: '#3730a3', padding: '2px 8px', borderRadius: '12px', fontWeight: 600 }}>
-                  {profile?.level}
-                </span>
-                <span style={{ fontSize: '11px', background: '#f1f5f9', color: 'var(--text-muted)', padding: '2px 8px', borderRadius: '12px', textTransform: 'capitalize' }}>
-                  {profile?.role?.replace('_', ' ')}
-                </span>
-                <span style={{
-                  fontSize: '11px',
-                  padding: '2px 8px',
-                  borderRadius: '12px',
-                  fontWeight: 600,
-                  background: profile?.verificationStatus === 'verified' ? '#d1fae5' : '#fef3c7',
-                  color: profile?.verificationStatus === 'verified' ? '#065f46' : '#92400e'
-                }}>
-                  {profile?.verificationStatus?.toUpperCase()}
-                </span>
+        <>
+          <div className="profile-identity-card">
+            <div className="profile-identity-main">
+              {/* Avatar Badge */}
+              <div className="profile-avatar-lg" data-testid="profile-avatar">
+                {getInitials(profile?.fullName)}
+                {profile?.verificationStatus === 'verified' && (
+                  <span title="Verified Student" className="profile-verified-dot">
+                    <CheckCircle2 size={17} color="var(--success)" />
+                  </span>
+                )}
               </div>
 
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                Matriculation: <strong>{profile?.matricNumber}</strong> &bull; UNILAG Email: {profile?.email}
-              </div>
-
-              {profile?.department ? (
-                <div style={{ fontSize: '12px', marginTop: '4px', color: 'var(--primary)', fontWeight: 600 }}>
-                  Department: {profile.department} - {DEPARTMENTS.find(d => d.code === profile.department)?.name || ''}
+              {/* Profile Info */}
+              <div className="profile-identity-body">
+                <div className="profile-name-row">
+                  <h3 className="profile-name" data-testid="profile-full-name">
+                    {profile?.fullName}
+                  </h3>
+                  <span
+                    className={`profile-status-chip ${
+                      profile?.verificationStatus === 'verified' ? 'verified' : 'unverified'
+                    }`}
+                  >
+                    {profile?.verificationStatus?.toUpperCase()}
+                  </span>
                 </div>
-              ) : null}
 
-              {profile?.bio ? (
-                <p style={{ fontSize: '13px', marginTop: '8px', color: 'var(--text-main)', lineHeight: 1.4 }} data-testid="profile-bio-text">
-                  {profile.bio}
-                </p>
-              ) : (
-                <p style={{ fontSize: '12px', marginTop: '8px', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                  No bio added yet. Tell your faculty peers about your interests.
-                </p>
-              )}
-
-              {/* Interests Tags */}
-              {profile?.interests && profile.interests.length > 0 ? (
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '10px' }}>
-                  {profile.interests.map((interest, idx) => (
-                    <span
-                      key={idx}
-                      style={{ fontSize: '11px', background: '#f1f5f9', border: '1px solid var(--border)', padding: '2px 8px', borderRadius: '4px' }}
-                    >
-                      #{interest}
-                    </span>
-                  ))}
+                <div className="profile-meta-line">
+                  <span><strong>{profile?.level}</strong></span>
+                  <span>&middot;</span>
+                  <span style={{ textTransform: 'capitalize' }}>{profile?.role?.replace('_', ' ')}</span>
+                  <span>&middot;</span>
+                  <span>Matric <strong>{profile?.matricNumber}</strong></span>
+                  {profile?.email ? (
+                    <>
+                      <span>&middot;</span>
+                      <span style={{ wordBreak: 'break-all' }}>{profile.email}</span>
+                    </>
+                  ) : null}
                 </div>
-              ) : null}
+
+                {profile?.department ? (
+                  <div className="profile-dept-line">
+                    {profile.department}{deptName ? ` — ${deptName}` : ''}
+                  </div>
+                ) : null}
+
+                {profile?.bio ? (
+                  <p className="profile-bio" data-testid="profile-bio-text">
+                    {profile.bio}
+                  </p>
+                ) : (
+                  <p className="profile-bio-empty">
+                    No bio added yet. Tell your faculty peers about your interests.
+                  </p>
+                )}
+
+                {/* Interests Tags */}
+                {profile?.interests && profile.interests.length > 0 ? (
+                  <div className="profile-interests-row">
+                    {profile.interests.map((interest, idx) => (
+                      <span key={idx} className="profile-interest-tag">
+                        #{interest}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+
+                {/* Optional Social Links */}
+                {(linkedinHref || twitterHref) && (
+                  <div className="profile-links-row">
+                    {linkedinHref && (
+                      <a href={linkedinHref} target="_blank" rel="noopener noreferrer">
+                        <ExternalLink size={12} /> LinkedIn
+                      </a>
+                    )}
+                    {twitterHref && (
+                      <a href={twitterHref} target="_blank" rel="noopener noreferrer">
+                        <ExternalLink size={12} /> {twitterHandle.startsWith('@') ? twitterHandle : 'Twitter / X'}
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Edit Profile Button */}
-            <div>
-              <button
-                onClick={() => setEditing(!editing)}
-                className="submit-button"
-                style={{ padding: '6px 12px', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}
-                data-testid="edit-profile-btn"
-              >
-                <Edit3 size={13} />
-                {editing ? 'Cancel' : 'Edit Profile'}
-              </button>
-            </div>
-          </div>
-
-          {/* Activity, Reputation & Social Follow Stats */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '12px', marginTop: '16px' }}>
-            <div className="feature-box" style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--primary)' }}>
-                {profile?.stats?.postsCount || 0}
+            {/* Unified Stats Strip */}
+            <div className="profile-stats-bar">
+              <div className="profile-stat-cell">
+                <div className="profile-stat-val" style={{ color: 'var(--primary)' }}>
+                  {profile?.stats?.postsCount || 0}
+                </div>
+                <div className="profile-stat-label">Posts</div>
               </div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Community Posts</div>
-            </div>
-            <div className="feature-box" style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--secondary)' }}>
-                {profile?.stats?.materialsCount || 0}
+              <div className="profile-stat-cell">
+                <div className="profile-stat-val" style={{ color: 'var(--secondary)' }}>
+                  {profile?.stats?.materialsCount || 0}
+                </div>
+                <div className="profile-stat-label">Materials</div>
               </div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Materials Shared</div>
-            </div>
-            <div className="feature-box" style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--accent)' }}>
-                {profile?.stats?.reputationPoints !== undefined ? profile.stats.reputationPoints : 10}
+              <div className="profile-stat-cell">
+                <div className="profile-stat-val" style={{ color: 'var(--accent)' }}>
+                  {profile?.stats?.reputationPoints !== undefined ? profile.stats.reputationPoints : 10}
+                </div>
+                <div className="profile-stat-label">Reputation</div>
               </div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Reputation Points</div>
-            </div>
-            <div className="feature-box" style={{ textAlign: 'center' }} data-testid="profile-stat-followers">
-              <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--primary)' }}>
-                {profile?.stats?.followersCount !== undefined ? profile.stats.followersCount : (profile?.followersCount || 0)}
+              <div className="profile-stat-cell" data-testid="profile-stat-followers">
+                <div className="profile-stat-val" style={{ color: 'var(--primary)' }}>
+                  {profile?.stats?.followersCount !== undefined ? profile.stats.followersCount : (profile?.followersCount || 0)}
+                </div>
+                <div className="profile-stat-label">Followers</div>
               </div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Followers</div>
-            </div>
-            <div className="feature-box" style={{ textAlign: 'center' }} data-testid="profile-stat-following">
-              <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--secondary)' }}>
-                {profile?.stats?.followingCount !== undefined ? profile.stats.followingCount : (profile?.followingCount || 0)}
+              <div className="profile-stat-cell" data-testid="profile-stat-following">
+                <div className="profile-stat-val" style={{ color: 'var(--secondary)' }}>
+                  {profile?.stats?.followingCount !== undefined ? profile.stats.followingCount : (profile?.followingCount || 0)}
+                </div>
+                <div className="profile-stat-label">Following</div>
               </div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Following</div>
             </div>
           </div>
 
           {/* Edit Profile Form */}
           {editing ? (
-            <form onSubmit={handleSaveProfile} className="auth-form" style={{ marginTop: '20px', background: '#fff', border: '1px solid var(--border)', padding: '16px', borderRadius: '8px' }} data-testid="edit-profile-form">
-              <h4 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--primary)' }}>Edit Your BD-Pharm Identity</h4>
+            <form
+              onSubmit={handleSaveProfile}
+              className="auth-form profile-edit-card"
+              data-testid="edit-profile-form"
+            >
+              <h4 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--primary)', marginBottom: '4px' }}>
+                Edit Your BD-Pharm Identity
+              </h4>
 
               <div className="form-group">
                 <label>Academic Department</label>
@@ -553,7 +556,6 @@ export default function ProfileSection({ user, token, onProfileUpdated }) {
                   onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
                   maxLength="300"
                   placeholder="Share your academic interests, pharmacy focus, or career aspirations..."
-                  style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border)', borderRadius: '6px', fontSize: '13px', outline: 'none' }}
                   data-testid="profile-bio-input"
                 />
                 <span style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'right' }}>
@@ -598,49 +600,33 @@ export default function ProfileSection({ user, token, onProfileUpdated }) {
               </button>
             </form>
           ) : null}
-        </div>
+        </>
       ) : (
         /* Tab 2: Student Directory */
         <div data-testid="student-directory-view">
-          {/* Unverified Warning Banner */}
           {!isVerified && (
-            <div
-              className="alert-box"
-              style={{
-                marginBottom: '16px',
-                background: '#fffbeb',
-                border: '1px solid #fde68a',
-                color: '#92400e',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '10px 12px',
-                borderRadius: '6px',
-                fontSize: '12px'
-              }}
-              data-testid="unverified-follow-banner"
-            >
-              <AlertCircle size={15} color="#b45309" />
+            <div className="barrier-card" data-testid="unverified-follow-banner" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <AlertCircle size={15} />
               <span>Student verification is required to follow peers.</span>
             </div>
           )}
 
-          {/* Filters Bar */}
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '16px', background: '#f8fafc', padding: '10px', borderRadius: '6px' }}>
-            <div style={{ display: 'flex', gap: '4px' }}>
+          {/* Filters Toolbar */}
+          <div className="profile-dir-toolbar">
+            <div className="profile-level-filters">
               <button
+                type="button"
                 onClick={() => setDirLevel('all')}
-                className={`auth-tab-btn ${dirLevel === 'all' ? 'active' : ''}`}
-                style={{ padding: '4px 8px', fontSize: '12px' }}
+                className={`profile-level-btn ${dirLevel === 'all' ? 'active' : ''}`}
               >
                 All Levels
               </button>
               {ELIGIBLE_LEVELS.map((lvl) => (
                 <button
+                  type="button"
                   key={lvl}
                   onClick={() => setDirLevel(lvl)}
-                  className={`auth-tab-btn ${dirLevel === lvl ? 'active' : ''}`}
-                  style={{ padding: '4px 8px', fontSize: '12px' }}
+                  className={`profile-level-btn ${dirLevel === lvl ? 'active' : ''}`}
                   data-testid={`dir-filter-${lvl}`}
                 >
                   {lvl}
@@ -648,30 +634,34 @@ export default function ProfileSection({ user, token, onProfileUpdated }) {
               ))}
             </div>
 
-            <select
-              value={dirDept}
-              onChange={(e) => setDirDept(e.target.value)}
-              style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid var(--border)', fontSize: '12px' }}
-              data-testid="dir-dept-select"
-            >
-              <option value="all">All Departments</option>
-              {DEPARTMENTS.map((dept) => (
-                <option key={dept.code} value={dept.code}>
-                  {dept.code}
-                </option>
-              ))}
-            </select>
+            <div className="profile-dir-inputs">
+              <select
+                value={dirDept}
+                onChange={(e) => setDirDept(e.target.value)}
+                data-testid="dir-dept-select"
+              >
+                <option value="all">All Departments</option>
+                {DEPARTMENTS.map((dept) => (
+                  <option key={dept.code} value={dept.code}>
+                    {dept.code}
+                  </option>
+                ))}
+              </select>
 
-            <div style={{ position: 'relative', flex: 1, minWidth: '150px' }}>
-              <Search size={14} style={{ position: 'absolute', left: '8px', top: '7px', color: 'var(--text-muted)' }} />
-              <input
-                type="text"
-                placeholder="Search peers by name or matric..."
-                value={dirSearch}
-                onChange={(e) => setDirSearch(e.target.value)}
-                style={{ width: '100%', padding: '4px 8px 4px 26px', borderRadius: '4px', border: '1px solid var(--border)', fontSize: '12px' }}
-                data-testid="dir-search-input"
-              />
+              <div style={{ position: 'relative', flex: '1 1 180px', minWidth: 0 }}>
+                <Search
+                  size={14}
+                  style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
+                />
+                <input
+                  type="text"
+                  placeholder="Search peers by name or matric..."
+                  value={dirSearch}
+                  onChange={(e) => setDirSearch(e.target.value)}
+                  style={{ width: '100%', paddingLeft: '30px' }}
+                  data-testid="dir-search-input"
+                />
+              </div>
             </div>
           </div>
 
@@ -680,7 +670,7 @@ export default function ProfileSection({ user, token, onProfileUpdated }) {
               Searching student directory...
             </div>
           ) : directory.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)', fontSize: '13px' }}>
+            <div className="card" style={{ textAlign: 'center', padding: '28px', color: 'var(--text-muted)', fontSize: '13px' }}>
               No pharmacy students found matching the selected filters.
             </div>
           ) : (
@@ -698,9 +688,9 @@ export default function ProfileSection({ user, token, onProfileUpdated }) {
                   : (student.stats?.followingCount || 0);
 
                 return (
-                  <div key={student._id} className="feature-box" data-testid={`student-card-${student.matricNumber}`}>
+                  <div key={student._id} className="profile-peer-card" data-testid={`student-card-${student.matricNumber}`}>
                     <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
                         <div
                           style={{
                             width: '40px',
@@ -712,20 +702,21 @@ export default function ProfileSection({ user, token, onProfileUpdated }) {
                             alignItems: 'center',
                             justifyContent: 'center',
                             fontSize: '14px',
-                            fontWeight: 700
+                            fontWeight: 700,
+                            flexShrink: 0
                           }}
                         >
                           {getInitials(student.fullName)}
                         </div>
-                        <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <strong style={{ fontSize: '13px' }}>{student.fullName}</strong>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                            <strong style={{ fontSize: '13.5px', color: 'var(--text-main)' }}>{student.fullName}</strong>
                             {student.verificationStatus === 'verified' && (
-                              <CheckCircle2 size={13} color="var(--success)" />
+                              <CheckCircle2 size={13} color="var(--success)" style={{ flexShrink: 0 }} />
                             )}
                           </div>
-                          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                            {student.level} &bull; Matric: {student.matricNumber}
+                          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                            {student.level} &middot; {student.matricNumber}
                           </div>
                         </div>
                       </div>
@@ -734,20 +725,20 @@ export default function ProfileSection({ user, token, onProfileUpdated }) {
                         <button
                           type="button"
                           onClick={() => handleToggleFollow(student)}
-                          className={`auth-tab-btn ${student.isFollowing ? 'active' : ''}`}
                           style={{
-                            padding: '4px 10px',
-                            fontSize: '11px',
+                            padding: '5px 10px',
+                            fontSize: '11.5px',
                             fontWeight: 600,
-                            borderRadius: '4px',
-                            background: student.isFollowing ? 'var(--primary)' : '#fff',
+                            borderRadius: '8px',
+                            background: student.isFollowing ? 'var(--primary)' : 'var(--surface)',
                             color: student.isFollowing ? '#fff' : 'var(--primary)',
                             border: '1px solid var(--primary)',
                             cursor: 'pointer',
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '4px',
-                            whiteSpace: 'nowrap'
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0
                           }}
                           data-testid={`follow-btn-${student._id}`}
                           disabled={togglingFollow[student._id]}
@@ -768,43 +759,30 @@ export default function ProfileSection({ user, token, onProfileUpdated }) {
                     </div>
 
                     {/* Social connections followers / following stats */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        gap: '12px',
-                        fontSize: '11px',
-                        color: 'var(--text-muted)',
-                        marginTop: '8px',
-                        padding: '4px 0',
-                        borderTop: '1px solid #f1f5f9',
-                        borderBottom: '1px solid #f1f5f9'
-                      }}
-                      data-testid={`student-stats-${student._id}`}
-                    >
+                    <div className="profile-peer-stats" data-testid={`student-stats-${student._id}`}>
                       <span data-testid={`followers-count-${student._id}`}>
                         <strong style={{ color: 'var(--text-main)' }}>{followers}</strong> Followers
                       </span>
                       <span data-testid={`following-count-${student._id}`}>
                         <strong style={{ color: 'var(--text-main)' }}>{following}</strong> Following
                       </span>
+                      {student.department ? (
+                        <span style={{ color: 'var(--primary)', fontWeight: 600, marginLeft: 'auto' }}>
+                          {student.department}
+                        </span>
+                      ) : null}
                     </div>
 
-                    {student.department ? (
-                      <div style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: 600, marginTop: '6px' }}>
-                        {student.department}
-                      </div>
-                    ) : null}
-
                     {student.bio ? (
-                      <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px', lineHeight: 1.3 }}>
+                      <p style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.4 }}>
                         {student.bio}
                       </p>
                     ) : null}
 
                     {student.interests && student.interests.length > 0 ? (
-                      <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '6px' }}>
+                      <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                         {student.interests.slice(0, 3).map((item, idx) => (
-                          <span key={idx} style={{ fontSize: '10px', background: '#f1f5f9', padding: '1px 5px', borderRadius: '3px' }}>
+                          <span key={idx} className="profile-interest-tag" style={{ fontSize: '10.5px', padding: '1px 6px' }}>
                             #{item}
                           </span>
                         ))}

@@ -205,7 +205,7 @@ export default function NotificationsModal({
               style={{ textAlign: 'center', padding: '36px 16px', fontSize: '12px', color: 'var(--text-muted)' }}
               data-testid="notifications-empty"
             >
-              <Bell size={24} color="#cbd5e1" style={{ margin: '0 auto 8px auto', display: 'block' }} />
+              <Bell size={24} color="var(--text-muted)" style={{ margin: '0 auto 8px auto', display: 'block', opacity: 0.6 }} />
               You're all caught up! No notifications yet.
             </div>
           )}

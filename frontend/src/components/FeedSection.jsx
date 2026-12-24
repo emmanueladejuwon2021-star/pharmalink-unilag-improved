@@ -15,8 +15,8 @@ import {
   Bookmark,
   Hash,
   ShieldCheck,
-  Award,
-  Flag
+  Flag,
+  X
 } from 'lucide-react';
 import ReportModal from './ReportModal';
 import {
@@ -89,7 +89,13 @@ export default function FeedSection({ user, token }) {
   // Edit state
   const [editingPost, setEditingPost] = useState(null);
   const [editContent, setEditContent] = useState('');
+  const [editError, setEditError] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+
+  // Pagination state
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   // Discussion & Comments state (EPIC-008)
   const [expandedComments, setExpandedComments] = useState({});
@@ -102,13 +108,69 @@ export default function FeedSection({ user, token }) {
   const isVerified = user?.verificationStatus === 'verified';
   const canPin = user && ['admin', 'moderator', 'pans_exec'].includes(user.role);
 
-  const loadFeed = async () => {
+  const sortPostsList = (list) => {
+    return [...list].sort((a, b) => {
+      const pinDiff = (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0);
+      if (pinDiff !== 0) return pinDiff;
+      if (sortBy === 'popular') {
+        const likeDiff = (b.likesCount || 0) - (a.likesCount || 0);
+        if (likeDiff !== 0) return likeDiff;
+        const replyDiff = (b.repliesCount || 0) - (a.repliesCount || 0);
+        if (replyDiff !== 0) return replyDiff;
+      }
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    });
+  };
+
+  // Auto-dismiss success banner after 3.5 seconds
+  useEffect(() => {
+    if (!successMsg) return;
+    const timer = setTimeout(() => setSuccessMsg(null), 3500);
+    return () => clearTimeout(timer);
+  }, [successMsg]);
+
+  // Sync default level/department when user profile loads
+  useEffect(() => {
+    if (!user || creatorOpen) return;
+    setPostForm((prev) => ({
+      ...prev,
+      level: prev.level === 'All Levels' && user.level ? user.level : prev.level,
+      department: !prev.department && user.department ? user.department : prev.department
+    }));
+  }, [user?.level, user?.department, creatorOpen]);
+
+  // Close Edit modal with Escape key
+  useEffect(() => {
+    if (!editingPost) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setEditingPost(null);
+        setEditError('');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [editingPost]);
+
+  const loadFeed = async (overrides = {}) => {
+    const targetPage = overrides.page ?? 1;
+    const append = Boolean(overrides.append && targetPage > 1);
+    const activeSearch = overrides.search !== undefined ? overrides.search : searchQuery;
+    const activeTagVal = overrides.tag !== undefined ? overrides.tag : activeTag;
+    const activeLevelVal = overrides.level !== undefined ? overrides.level : selectedLevel;
+    const activeCategoryVal = overrides.category !== undefined ? overrides.category : selectedCategory;
+    const activeDeptVal = overrides.department !== undefined ? overrides.department : selectedDept;
+    const activeSortVal = overrides.sort !== undefined ? overrides.sort : sortBy;
+
     try {
-      setLoading(true);
+      if (append) setLoadingMore(true);
+      else setLoading(true);
       setError(null);
 
       if (token && token.startsWith('demo-')) {
         setPosts([]);
+        setPage(1);
+        setTotalPages(1);
         return;
       }
 
@@ -119,40 +181,91 @@ export default function FeedSection({ user, token }) {
           hasBookmarked: true
         }));
         setPosts(bookmarkedPosts);
+        setPage(1);
+        setTotalPages(1);
       } else {
         const data = await fetchFeed(token, {
-          level: selectedLevel !== 'All Levels' ? selectedLevel : undefined,
-          category: selectedCategory !== 'All' ? selectedCategory : undefined,
-          department: selectedDept !== 'all' ? selectedDept : undefined,
-          search: searchQuery.trim() || undefined,
-          tag: activeTag || undefined,
-          sort: sortBy,
-          feed: activeView === 'following' ? 'following' : undefined
+          level: activeLevelVal !== 'All Levels' ? activeLevelVal : undefined,
+          category: activeCategoryVal !== 'All' ? activeCategoryVal : undefined,
+          department: activeDeptVal !== 'all' ? activeDeptVal : undefined,
+          search: activeSearch.trim() || undefined,
+          tag: activeTagVal || undefined,
+          sort: activeSortVal,
+          feed: activeView === 'following' ? 'following' : undefined,
+          page: targetPage
         });
-        setPosts(data.posts || []);
+        const incoming = data.posts || [];
+        if (append) {
+          setPosts((prev) => {
+            const seen = new Set(prev.map((p) => p._id));
+            return [...prev, ...incoming.filter((p) => !seen.has(p._id))];
+          });
+        } else {
+          setPosts(incoming);
+        }
+        setPage(data.pagination?.page || targetPage);
+        setTotalPages(data.pagination?.totalPages || 1);
       }
     } catch (err) {
-      setPosts([]);
+      if (!append) setPosts([]);
       setError(err.message || 'Unable to load posts right now. Please try again.');
     } finally {
-      setLoading(false);
+      if (append) setLoadingMore(false);
+      else setLoading(false);
     }
   };
 
   useEffect(() => {
     if (token) {
-      loadFeed();
+      loadFeed({ page: 1, append: false });
     }
   }, [token, activeView, selectedLevel, selectedCategory, selectedDept, activeTag, sortBy]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    loadFeed();
+    loadFeed({ page: 1, append: false });
   };
+
+  const handleClearSearch = () => {
+    setSearchQuery('');
+    loadFeed({ search: '', page: 1, append: false });
+  };
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setActiveTag('');
+    setSelectedLevel('All Levels');
+    setSelectedCategory('All');
+    setSelectedDept('all');
+    setSortBy('latest');
+    loadFeed({
+      search: '',
+      tag: '',
+      level: 'All Levels',
+      category: 'All',
+      department: 'all',
+      sort: 'latest',
+      page: 1,
+      append: false
+    });
+  };
+
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() ||
+    activeTag ||
+    selectedLevel !== 'All Levels' ||
+    selectedCategory !== 'All' ||
+    selectedDept !== 'all'
+  );
 
   const handleCreatePost = async (e) => {
     e.preventDefault();
-    if (!postForm.content.trim()) return;
+    const trimmedContent = postForm.content.trim();
+    if (!trimmedContent) return;
+    if (trimmedContent.length < 3) {
+      setError('Post content must be at least 3 characters long.');
+      return;
+    }
 
     const parsedTags = postForm.tags
       ? postForm.tags.split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean)
@@ -233,8 +346,12 @@ export default function FeedSection({ user, token }) {
       });
       setCreatorOpen(false);
 
-      // Prepend to feed
-      setPosts((prev) => [res.post, ...prev]);
+      // Show newly created post on For You (keep pinned posts at top)
+      if (activeView === 'following') {
+        setActiveView('feed');
+      } else {
+        setPosts((prev) => sortPostsList([res.post, ...prev]));
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -260,7 +377,7 @@ export default function FeedSection({ user, token }) {
   const handleTogglePin = async (postId) => {
     if (token && token.startsWith('demo-')) {
       setPosts((prev) =>
-        prev.map((p) => (p._id === postId ? { ...p, isPinned: !p.isPinned } : p))
+        sortPostsList(prev.map((p) => (p._id === postId ? { ...p, isPinned: !p.isPinned } : p)))
       );
       setSuccessMsg('Announcement pin toggled');
       return;
@@ -268,7 +385,7 @@ export default function FeedSection({ user, token }) {
     try {
       const res = await togglePinPost(token, postId);
       setPosts((prev) =>
-        prev.map((p) => (p._id === postId ? { ...p, isPinned: res.post.isPinned } : p))
+        sortPostsList(prev.map((p) => (p._id === postId ? { ...p, isPinned: res.post.isPinned } : p)))
       );
       setSuccessMsg(res.message);
     } catch (err) {
@@ -279,22 +396,30 @@ export default function FeedSection({ user, token }) {
   const handleStartEdit = (post) => {
     setEditingPost(post);
     setEditContent(post.content);
+    setEditError('');
   };
 
   const handleSaveEdit = async () => {
-    if (!editingPost || !editContent.trim()) return;
+    if (!editingPost) return;
+    const trimmed = editContent.trim();
+    if (trimmed.length < 3) {
+      setEditError('Post content must be at least 3 characters long.');
+      return;
+    }
     if (token && token.startsWith('demo-')) {
       setPosts((prev) =>
-        prev.map((p) => (p._id === editingPost._id ? { ...p, content: editContent, isEdited: true } : p))
+        prev.map((p) => (p._id === editingPost._id ? { ...p, content: trimmed, isEdited: true } : p))
       );
       setEditingPost(null);
+      setEditError('');
       setSuccessMsg('Post updated successfully.');
       return;
     }
     try {
       setSavingEdit(true);
+      setEditError('');
       const res = await updatePost(token, editingPost._id, {
-        content: editContent
+        content: trimmed
       });
       setPosts((prev) =>
         prev.map((p) => (p._id === editingPost._id ? { ...p, content: res.post.content, isEdited: true } : p))
@@ -302,7 +427,7 @@ export default function FeedSection({ user, token }) {
       setEditingPost(null);
       setSuccessMsg('Post updated successfully.');
     } catch (err) {
-      setError(err.message);
+      setEditError(err.message || 'Failed to update post.');
     } finally {
       setSavingEdit(false);
     }
@@ -380,22 +505,23 @@ export default function FeedSection({ user, token }) {
 
   const handleToggleBookmark = async (postId) => {
     if (token && token.startsWith('demo-')) {
-      setPosts((prev) =>
-        prev.map((p) =>
-          p._id === postId ? { ...p, hasBookmarked: !p.hasBookmarked } : p
-        )
-      );
+      setPosts((prev) => {
+        if (activeView === 'bookmarks') return prev.filter((p) => p._id !== postId);
+        return prev.map((p) => (p._id === postId ? { ...p, hasBookmarked: !p.hasBookmarked } : p));
+      });
       setSuccessMsg('Bookmark updated');
-      setTimeout(() => setSuccessMsg(null), 3000);
       return;
     }
     try {
       const res = await toggleBookmarkPost(token, postId);
-      setPosts((prev) =>
-        prev.map((p) =>
+      setPosts((prev) => {
+        if (activeView === 'bookmarks' && !res.bookmarked) {
+          return prev.filter((p) => p._id !== postId);
+        }
+        return prev.map((p) =>
           p._id === postId ? { ...p, hasBookmarked: res.bookmarked } : p
-        )
-      );
+        );
+      });
       setSuccessMsg(res.message);
     } catch (err) {
       setError(err.message);
@@ -466,6 +592,13 @@ export default function FeedSection({ user, token }) {
         setLoadingComments((prev) => ({ ...prev, [postId]: true }));
         const data = await fetchComments(token, postId);
         setCommentsByPost((prev) => ({ ...prev, [postId]: data.comments || [] }));
+        setPosts((prev) =>
+          prev.map((p) =>
+            p._id === postId
+              ? { ...p, viewsCount: typeof data.viewsCount === 'number' ? data.viewsCount : (p.viewsCount || 0) + 1 }
+              : p
+          )
+        );
       } catch (err) {
         setError(err.message);
       } finally {
@@ -579,109 +712,72 @@ export default function FeedSection({ user, token }) {
   };
 
   return (
-    <div className="card" data-testid="feed-section">
-      {/* Feed Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
-        <div>
+    <div className="feed-shell" data-testid="feed-section">
+      {/* Compact Feed Header */}
+      <div className="feed-top-row">
+        <div style={{ minWidth: 0 }}>
           <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '2px' }}>
-            <MessageSquare size={20} color="var(--primary)" />
+            <MessageSquare size={18} color="var(--primary)" />
             Home
           </h2>
-          <p className="card-subtitle" style={{ marginBottom: 0 }}>
+          <p className="card-subtitle" style={{ marginBottom: 0, fontSize: '12.5px' }}>
             Live discussions, study tips, and faculty updates.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-          {/* X-style feed view switcher */}
-          <div style={{ display: 'flex', background: '#f1f5f9', borderRadius: '999px', padding: '3px' }}>
-            <button
-              onClick={() => setActiveView('feed')}
-              style={{
-                background: activeView === 'feed' ? '#fff' : 'none',
-                border: 'none',
-                padding: '6px 14px',
-                borderRadius: '999px',
-                fontSize: '12px',
-                fontWeight: activeView === 'feed' ? 600 : 500,
-                cursor: 'pointer',
-                color: activeView === 'feed' ? 'var(--primary)' : 'var(--text-muted)',
-                whiteSpace: 'nowrap'
-              }}
-              data-testid="tab-all-posts"
-            >
-              For You
-            </button>
-            <button
-              onClick={() => setActiveView('following')}
-              style={{
-                background: activeView === 'following' ? '#fff' : 'none',
-                border: 'none',
-                padding: '6px 14px',
-                borderRadius: '999px',
-                fontSize: '12px',
-                fontWeight: activeView === 'following' ? 600 : 500,
-                cursor: 'pointer',
-                color: activeView === 'following' ? 'var(--primary)' : 'var(--text-muted)',
-                whiteSpace: 'nowrap'
-              }}
-              data-testid="tab-following"
-            >
-              Following
-            </button>
-            <button
-              onClick={() => setActiveView('bookmarks')}
-              style={{
-                background: activeView === 'bookmarks' ? '#fff' : 'none',
-                border: 'none',
-                padding: '6px 14px',
-                borderRadius: '999px',
-                fontSize: '12px',
-                fontWeight: activeView === 'bookmarks' ? 600 : 500,
-                cursor: 'pointer',
-                color: activeView === 'bookmarks' ? 'var(--primary)' : 'var(--text-muted)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                whiteSpace: 'nowrap'
-              }}
-              data-testid="tab-bookmarks"
-            >
-              <Bookmark size={12} />
-              Bookmarks
-            </button>
-          </div>
-
-          {isVerified && activeView !== 'bookmarks' && (
-            <button
-              onClick={() => setCreatorOpen(!creatorOpen)}
-              className="submit-button"
-              style={{ padding: '7px 14px', margin: 0, display: 'flex', alignItems: 'center', gap: '6px', borderRadius: '999px', whiteSpace: 'nowrap' }}
-              data-testid="create-post-btn"
-            >
-              <Send size={13} />
-              {creatorOpen ? 'Hide options' : 'Post'}
-            </button>
-          )}
-        </div>
+        {isVerified && activeView !== 'bookmarks' && (
+          <button
+            type="button"
+            onClick={() => setCreatorOpen(!creatorOpen)}
+            className={creatorOpen ? 'btn-secondary' : 'btn-primary'}
+            style={{ padding: '7px 14px', borderRadius: '8px', fontSize: '12.5px' }}
+            data-testid="create-post-btn"
+          >
+            <Send size={13} />
+            {creatorOpen ? 'Close' : 'New Post'}
+          </button>
+        )}
       </div>
 
-      {/* Inline X-style Quick Composer */}
-      {isVerified && activeView !== 'bookmarks' && !creatorOpen && (
-        <form
-          onSubmit={handleCreatePost}
-          style={{
-            display: 'flex',
-            gap: '10px',
-            alignItems: 'flex-start',
-            border: '1px solid var(--border)',
-            borderRadius: '12px',
-            padding: '12px',
-            marginBottom: '16px',
-            background: '#fff'
-          }}
+      {/* Feed View Switcher */}
+      <div className="feed-tabs-bar" role="tablist" aria-label="Feed views">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeView === 'feed'}
+          onClick={() => setActiveView('feed')}
+          className={`feed-tab-btn ${activeView === 'feed' ? 'active' : ''}`}
+          data-testid="tab-all-posts"
         >
-          <span className="user-avatar" style={{ width: '36px', height: '36px', fontSize: '13px', marginTop: '2px' }}>
+          For You
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeView === 'following'}
+          onClick={() => setActiveView('following')}
+          className={`feed-tab-btn ${activeView === 'following' ? 'active' : ''}`}
+          data-testid="tab-following"
+        >
+          Following
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeView === 'bookmarks'}
+          onClick={() => setActiveView('bookmarks')}
+          className={`feed-tab-btn ${activeView === 'bookmarks' ? 'active' : ''}`}
+          data-testid="tab-bookmarks"
+        >
+          <Bookmark size={13} />
+          Bookmarks
+        </button>
+      </div>
+
+      {/* Inline Quick Composer */}
+      {isVerified && activeView !== 'bookmarks' && !creatorOpen && (
+        <form onSubmit={handleCreatePost} className="feed-composer-box">
+          <span className="user-avatar" style={{ width: '34px', height: '34px', fontSize: '12px', marginTop: '2px' }}>
             {getInitials(user?.fullName)}
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -701,11 +797,11 @@ export default function FeedSection({ user, token }) {
                 color: 'var(--text-main)'
               }}
             />
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '8px', marginTop: '4px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border)', paddingTop: '8px', marginTop: '4px', gap: '8px' }}>
               <button
                 type="button"
                 onClick={() => setCreatorOpen(true)}
-                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '12px', cursor: 'pointer', padding: '2px 6px' }}
+                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '12px', cursor: 'pointer', padding: '4px 2px', whiteSpace: 'nowrap' }}
               >
                 + Add title, course or tags
               </button>
@@ -713,7 +809,7 @@ export default function FeedSection({ user, token }) {
                 type="submit"
                 disabled={publishing || !postForm.content.trim()}
                 className="btn-primary"
-                style={{ borderRadius: '999px', padding: '6px 16px', fontSize: '13px' }}
+                style={{ borderRadius: '8px', padding: '6px 14px', fontSize: '12.5px' }}
               >
                 {publishing ? 'Posting...' : 'Post'}
               </button>
@@ -724,27 +820,47 @@ export default function FeedSection({ user, token }) {
 
       {/* Messages */}
       {error && (
-        <div className="alert-box error" data-testid="feed-error" style={{ marginBottom: '16px' }}>
-          <AlertCircle size={16} />
-          <span>{error}</span>
+        <div className="alert-box error" data-testid="feed-error" style={{ marginBottom: '12px', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+            <AlertCircle size={16} style={{ flexShrink: 0 }} />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            aria-label="Dismiss error"
+            style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: '2px', display: 'flex', flexShrink: 0 }}
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
 
       {successMsg && (
-        <div className="alert-box" data-testid="feed-success" style={{ background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', marginBottom: '16px' }}>
-          <CheckCircle2 size={16} />
-          <span>{successMsg}</span>
+        <div className="alert-box success" data-testid="feed-success" style={{ marginBottom: '12px', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+            <CheckCircle2 size={16} style={{ flexShrink: 0 }} />
+            <span>{successMsg}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSuccessMsg(null)}
+            aria-label="Dismiss message"
+            style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: '2px', display: 'flex', flexShrink: 0 }}
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
 
       {/* Unverified student prompt */}
       {!isVerified && (
-        <div className="notice-box" style={{ background: '#fffbeb', borderLeftColor: '#f59e0b', marginBottom: '16px' }} data-testid="unverified-feed-banner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#b45309' }}>
+        <div className="barrier-card" data-testid="unverified-feed-banner">
+          <div className="barrier-header">
             <ShieldCheck size={18} />
-            <strong>Posting & Interaction Restricted to Verified Pharmacy Students</strong>
+            <span>Posting & Interaction Restricted to Verified Pharmacy Students</span>
           </div>
-          <p style={{ fontSize: '12px', marginTop: '4px', color: '#78350f' }}>
+          <p style={{ fontSize: '12px', marginTop: '4px' }}>
             Your account is currently <strong>{user?.verificationStatus?.toUpperCase() || 'UNVERIFIED'}</strong>. You can browse public faculty discussions, but must submit your UNILAG ID card in the <strong>Student Verification</strong> tab to publish posts, reply, or like discussions.
           </p>
         </div>
@@ -754,15 +870,15 @@ export default function FeedSection({ user, token }) {
       {isVerified && creatorOpen && (
         <div
           style={{
-            background: '#f8fafc',
+            background: 'var(--surface-muted)',
             border: '1px solid var(--border)',
-            borderRadius: '8px',
+            borderRadius: '10px',
             padding: '16px',
             marginBottom: '20px'
           }}
           data-testid="post-creator-box"
         >
-          <h3 style={{ fontSize: '14px', fontWeight: 700, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <h3 style={{ fontSize: '14px', fontWeight: 700, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)' }}>
             <Send size={15} color="var(--primary)" /> Publish to BD-Pharm Network
           </h3>
 
@@ -774,7 +890,7 @@ export default function FeedSection({ user, token }) {
                 value={postForm.title}
                 onChange={(e) => setPostForm({ ...postForm, title: e.target.value })}
                 maxLength={150}
-                style={{ width: '100%', padding: '8px', fontSize: '13px', borderRadius: '4px', border: '1px solid var(--border)' }}
+                style={{ width: '100%', padding: '8px', fontSize: '13px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)' }}
                 data-testid="post-title-input"
               />
             </div>
@@ -786,7 +902,7 @@ export default function FeedSection({ user, token }) {
                 onChange={(e) => setPostForm({ ...postForm, content: e.target.value })}
                 required
                 rows={4}
-                style={{ width: '100%', padding: '8px', fontSize: '13px', borderRadius: '4px', border: '1px solid var(--border)', resize: 'vertical' }}
+                style={{ width: '100%', padding: '8px', fontSize: '13px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)', resize: 'vertical' }}
                 data-testid="post-content-textarea"
               />
             </div>
@@ -798,7 +914,7 @@ export default function FeedSection({ user, token }) {
                 <select
                   value={postForm.category}
                   onChange={(e) => setPostForm({ ...postForm, category: e.target.value })}
-                  style={{ width: '100%', padding: '6px', fontSize: '12px', borderRadius: '4px', border: '1px solid var(--border)' }}
+                  style={{ width: '100%', padding: '6px', fontSize: '12px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)' }}
                   data-testid="post-category-select"
                 >
                   {CATEGORIES.filter((c) => c !== 'All').map((cat) => (
@@ -812,7 +928,7 @@ export default function FeedSection({ user, token }) {
                 <select
                   value={postForm.level}
                   onChange={(e) => setPostForm({ ...postForm, level: e.target.value })}
-                  style={{ width: '100%', padding: '6px', fontSize: '12px', borderRadius: '4px', border: '1px solid var(--border)' }}
+                  style={{ width: '100%', padding: '6px', fontSize: '12px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)' }}
                   data-testid="post-level-select"
                 >
                   {AUDIENCE_LEVELS.map((lvl) => (
@@ -826,7 +942,7 @@ export default function FeedSection({ user, token }) {
                 <select
                   value={postForm.department}
                   onChange={(e) => setPostForm({ ...postForm, department: e.target.value })}
-                  style={{ width: '100%', padding: '6px', fontSize: '12px', borderRadius: '4px', border: '1px solid var(--border)' }}
+                  style={{ width: '100%', padding: '6px', fontSize: '12px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)' }}
                   data-testid="post-dept-select"
                 >
                   <option value="">General / All Departments</option>
@@ -843,25 +959,25 @@ export default function FeedSection({ user, token }) {
                   placeholder="e.g. PCH 301 (optional)"
                   value={postForm.courseCode}
                   onChange={(e) => setPostForm({ ...postForm, courseCode: e.target.value })}
-                  style={{ width: '100%', padding: '6px', fontSize: '12px', borderRadius: '4px', border: '1px solid var(--border)' }}
+                  style={{ width: '100%', padding: '6px', fontSize: '12px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)' }}
                   data-testid="post-course-input"
                 />
               </div>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <input
                   type="text"
                   placeholder="Additional tags separated by commas"
                   value={postForm.tags}
                   onChange={(e) => setPostForm({ ...postForm, tags: e.target.value })}
-                  style={{ padding: '6px 10px', fontSize: '12px', borderRadius: '4px', border: '1px solid var(--border)', flex: '1 1 180px', maxWidth: '100%', minWidth: 0 }}
+                  style={{ padding: '6px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)', flex: '1 1 180px', maxWidth: '100%', minWidth: 0 }}
                   data-testid="post-tags-input"
                 />
 
                 {canPin && (
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', cursor: 'pointer', color: '#b45309', fontWeight: 600 }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', cursor: 'pointer', color: 'var(--warn-text)', fontWeight: 600 }}>
                     <input
                       type="checkbox"
                       checked={postForm.isPinned}
@@ -877,7 +993,8 @@ export default function FeedSection({ user, token }) {
                 <button
                   type="button"
                   onClick={() => setCreatorOpen(false)}
-                  style={{ padding: '6px 12px', fontSize: '12px', borderRadius: '4px', border: '1px solid var(--border)', background: '#fff' }}
+                  className="btn-secondary"
+                  style={{ padding: '6px 12px', fontSize: '12px' }}
                 >
                   Cancel
                 </button>
@@ -896,26 +1013,57 @@ export default function FeedSection({ user, token }) {
         </div>
       )}
 
-      {/* Feed Filters & Search Toolbar (Only visible on full feed view) */}
-      {activeView === 'feed' && (
-        <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px solid var(--border)', marginBottom: '16px' }} data-testid="feed-filters-toolbar">
-          {/* Search bar */}
-          <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-            <div style={{ position: 'relative', flex: '1 1 180px', minWidth: 0 }}>
-              <Search size={14} style={{ position: 'absolute', left: '10px', top: '9px', color: 'var(--text-muted)' }} />
+      {/* Feed Filters & Search Toolbar (visible on For You & Following views) */}
+      {(activeView === 'feed' || activeView === 'following') && (
+        <div className="feed-search-toolbar" data-testid="feed-filters-toolbar">
+          {/* Single-row search bar */}
+          <form onSubmit={handleSearchSubmit} className="feed-search-row">
+            <div className="feed-search-input-wrap">
+              <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
               <input
                 type="text"
-                placeholder="Search posts..."
+                placeholder={activeView === 'following' ? 'Search posts from peers...' : 'Search posts...'}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                style={{ width: '100%', padding: '6px 10px 6px 30px', borderRadius: '999px', border: '1px solid var(--border)', fontSize: '12px' }}
+                style={{
+                  width: '100%',
+                  height: '36px',
+                  padding: searchQuery ? '6px 30px 6px 30px' : '6px 10px 6px 30px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--border)',
+                  fontSize: '13px',
+                  background: 'var(--input-bg)',
+                  color: 'var(--text-main)'
+                }}
                 data-testid="feed-search-input"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  aria-label="Clear search"
+                  data-testid="feed-search-clear"
+                  style={{
+                    position: 'absolute',
+                    right: '6px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--text-muted)',
+                    cursor: 'pointer',
+                    padding: '4px',
+                    display: 'flex'
+                  }}
+                >
+                  <X size={13} />
+                </button>
+              )}
             </div>
             <button
               type="submit"
               className="btn-primary"
-              style={{ padding: '6px 14px', fontSize: '12px', borderRadius: '999px' }}
+              style={{ height: '36px', padding: '0 12px', fontSize: '12.5px', borderRadius: '8px' }}
               data-testid="feed-search-btn"
             >
               Search
@@ -924,32 +1072,37 @@ export default function FeedSection({ user, token }) {
               type="button"
               onClick={() => setShowFilters((v) => !v)}
               className="btn-secondary"
-              style={{ padding: '6px 12px', fontSize: '12px', borderRadius: '999px' }}
+              style={{ height: '36px', padding: '0 10px', fontSize: '12.5px', borderRadius: '8px' }}
+              aria-expanded={showFilters}
             >
               <Filter size={13} />
-              {showFilters ? 'Hide filters' : 'Filters'}
+              <span>{showFilters ? 'Hide' : 'Filters'}</span>
             </button>
-            {activeTag && (
+          </form>
+
+          {activeTag && (
+            <div style={{ marginTop: '8px' }}>
               <button
                 type="button"
                 onClick={() => setActiveTag('')}
-                style={{ padding: '6px 10px', fontSize: '11px', background: '#e0e7ff', color: '#3730a3', border: 'none', borderRadius: '999px', cursor: 'pointer' }}
+                style={{ padding: '4px 10px', fontSize: '11.5px', background: 'var(--indigo-bg)', color: 'var(--indigo-text)', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
               >
                 #{activeTag} &times;
               </button>
-            )}
-          </form>
+            </div>
+          )}
 
-          {/* Collapsible Level pills & Department/Category dropdowns */}
+          {/* Collapsible Level tabs & Department/Category dropdowns */}
           {showFilters && (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--border)' }}>
               <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                 {AUDIENCE_LEVELS.map((lvl) => (
                   <button
                     key={lvl}
+                    type="button"
                     onClick={() => setSelectedLevel(lvl)}
                     className={`auth-tab-btn ${selectedLevel === lvl ? 'active' : ''}`}
-                    style={{ padding: '4px 10px', fontSize: '11px', whiteSpace: 'nowrap' }}
+                    style={{ padding: '5px 10px', fontSize: '11.5px', whiteSpace: 'nowrap' }}
                     data-testid={`filter-level-${lvl}`}
                   >
                     {lvl}
@@ -961,7 +1114,7 @@ export default function FeedSection({ user, token }) {
                 <select
                   value={selectedCategory}
                   onChange={(e) => setSelectedCategory(e.target.value)}
-                  style={{ padding: '4px 8px', fontSize: '11px', borderRadius: '6px', border: '1px solid var(--border)', maxWidth: '100%' }}
+                  style={{ padding: '5px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)', maxWidth: '100%' }}
                   data-testid="filter-category-select"
                 >
                   {CATEGORIES.map((c) => (
@@ -969,73 +1122,86 @@ export default function FeedSection({ user, token }) {
                   ))}
                 </select>
 
-              <select
-                value={selectedDept}
-                onChange={(e) => setSelectedDept(e.target.value)}
-                style={{ padding: '4px 8px', fontSize: '11px', borderRadius: '4px', border: '1px solid var(--border)' }}
-                data-testid="filter-dept-select"
-              >
-                {DEPARTMENTS.map((d) => (
-                  <option key={d.code} value={d.code}>{d.name}</option>
-                ))}
-              </select>
+                <select
+                  value={selectedDept}
+                  onChange={(e) => setSelectedDept(e.target.value)}
+                  style={{ padding: '5px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)' }}
+                  data-testid="filter-dept-select"
+                >
+                  {DEPARTMENTS.map((d) => (
+                    <option key={d.code} value={d.code}>{d.name}</option>
+                  ))}
+                </select>
 
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                style={{ padding: '4px 8px', fontSize: '11px', borderRadius: '4px', border: '1px solid var(--border)' }}
-                data-testid="sort-by-select"
-              >
-                <option value="latest">Latest</option>
-                <option value="popular">Popular</option>
-              </select>
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  style={{ padding: '5px 8px', fontSize: '12px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)' }}
+                  data-testid="sort-by-select"
+                >
+                  <option value="latest">Latest</option>
+                  <option value="popular">Popular</option>
+                </select>
+              </div>
             </div>
-          </div>
           )}
         </div>
       )}
 
       {/* Feed Post List */}
       {loading ? (
-        <div style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)', fontSize: '13px' }} data-testid="feed-loading">
+        <div style={{ textAlign: 'center', padding: '20px 12px', color: 'var(--text-muted)', fontSize: '13px' }} data-testid="feed-loading">
           Loading discussion feed...
         </div>
       ) : posts.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '40px', background: '#f8fafc', borderRadius: '8px', border: '1px solid var(--border)' }} data-testid="empty-feed">
-          <MessageSquare size={32} color="var(--text-muted)" style={{ margin: '0 auto 10px auto' }} />
+        <div style={{ textAlign: 'center', padding: '24px 14px', background: 'var(--surface-muted)', borderRadius: '10px', border: '1px solid var(--border)' }} data-testid="empty-feed">
+          <MessageSquare size={26} color="var(--text-muted)" style={{ margin: '0 auto 8px auto' }} />
           <h4 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-main)', marginBottom: '4px' }}>
-            {activeView === 'bookmarks' ? 'No saved bookmarks yet' : 'No discussions found'}
+            {activeView === 'bookmarks'
+              ? 'No saved bookmarks yet'
+              : activeView === 'following'
+                ? 'No posts from people you follow'
+                : 'No discussions found'}
           </h4>
-          <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: 0 }}>
+          <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: hasActiveFilters && activeView !== 'bookmarks' ? '10px' : 0 }}>
             {activeView === 'bookmarks'
               ? 'Click the bookmark icon on any post to save it for quick reference.'
-              : 'No posts match the current filter. Be the first to start an academic discussion!'}
+              : activeView === 'following'
+                ? hasActiveFilters
+                  ? 'No posts from followed classmates match your current filters.'
+                  : 'Follow classmates from your Profile directory to see their posts here.'
+                : 'No posts match the current filter. Be the first to start an academic discussion!'}
           </p>
+          {hasActiveFilters && activeView !== 'bookmarks' && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="btn-secondary"
+              style={{ padding: '6px 12px', fontSize: '12px', borderRadius: '8px' }}
+              data-testid="reset-filters-btn"
+            >
+              Reset filters
+            </button>
+          )}
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }} data-testid="feed-list">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }} data-testid="feed-list">
           {posts.map((post) => (
             <div
               key={post._id}
-              style={{
-                border: post.isPinned ? '2px solid #fbbf24' : '1px solid var(--border)',
-                background: post.isPinned ? '#fffdf7' : '#fff',
-                borderRadius: '8px',
-                padding: '16px',
-                boxShadow: '0 1px 2px rgba(0,0,0,0.03)'
-              }}
+              className={`feed-post-card ${post.isPinned ? 'pinned' : ''}`}
               data-testid={`post-card-${post._id}`}
             >
               {/* Pinned announcement banner */}
               {post.isPinned && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#b45309', fontSize: '11px', fontWeight: 700, marginBottom: '8px' }}>
-                  <Pin size={12} fill="#b45309" />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--warn-text)', fontSize: '11px', fontWeight: 700, marginBottom: '8px' }}>
+                  <Pin size={12} fill="currentColor" />
                   PINNED ANNOUNCEMENT
                 </div>
               )}
 
               {/* Author Header */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <div
                     style={{
@@ -1064,11 +1230,11 @@ export default function FeedSection({ user, token }) {
                           <CheckCircle2 size={13} color="var(--success)" />
                         </span>
                       )}
-                      <span style={{ fontSize: '10px', background: '#e0e7ff', color: '#3730a3', padding: '1px 6px', borderRadius: '10px', fontWeight: 600 }}>
+                      <span style={{ fontSize: '10px', background: 'var(--indigo-bg)', color: 'var(--indigo-text)', padding: '1px 6px', borderRadius: '10px', fontWeight: 600 }}>
                         {post.author?.level || post.level}
                       </span>
                       {post.author?.department && (
-                        <span style={{ fontSize: '10px', background: '#f1f5f9', color: 'var(--text-muted)', padding: '1px 6px', borderRadius: '10px' }}>
+                        <span style={{ fontSize: '10px', background: 'var(--surface-subtle)', color: 'var(--text-muted)', padding: '1px 6px', borderRadius: '10px' }}>
                           {post.author.department}
                         </span>
                       )}
@@ -1082,12 +1248,12 @@ export default function FeedSection({ user, token }) {
 
                 {/* Badges & Actions */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '11px', background: '#f8fafc', border: '1px solid var(--border)', padding: '2px 8px', borderRadius: '12px', fontWeight: 500, color: 'var(--text-muted)' }}>
+                  <span style={{ fontSize: '11px', background: 'var(--surface-muted)', border: '1px solid var(--border)', padding: '2px 8px', borderRadius: '12px', fontWeight: 500, color: 'var(--text-muted)' }}>
                     {post.category}
                   </span>
 
                   {post.courseCode && (
-                    <span style={{ fontSize: '11px', background: '#fdf2f8', color: '#be185d', border: '1px solid #fbcfe8', padding: '2px 8px', borderRadius: '12px', fontWeight: 600 }}>
+                    <span style={{ fontSize: '11px', background: 'var(--purple-bg)', color: 'var(--purple-text)', border: '1px solid var(--border)', padding: '2px 8px', borderRadius: '12px', fontWeight: 600 }}>
                       {post.courseCode}
                     </span>
                   )}
@@ -1097,10 +1263,10 @@ export default function FeedSection({ user, token }) {
                     <button
                       onClick={() => handleTogglePin(post._id)}
                       title={post.isPinned ? 'Unpin' : 'Pin Announcement'}
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: post.isPinned ? '#b45309' : 'var(--text-muted)', padding: '2px' }}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: post.isPinned ? 'var(--accent)' : 'var(--text-muted)', padding: '2px' }}
                       data-testid={`pin-btn-${post._id}`}
                     >
-                      <Pin size={14} fill={post.isPinned ? '#b45309' : 'none'} />
+                      <Pin size={14} fill={post.isPinned ? 'currentColor' : 'none'} />
                     </button>
                   )}
 
@@ -1160,9 +1326,13 @@ export default function FeedSection({ user, token }) {
                   {post.tags.map((tag, idx) => (
                     <button
                       key={idx}
-                      onClick={() => setActiveTag(tag)}
+                      type="button"
+                      onClick={() => {
+                        if (activeView === 'bookmarks') setActiveView('feed');
+                        setActiveTag(tag);
+                      }}
                       style={{
-                        background: '#f1f5f9',
+                        background: 'var(--surface-subtle)',
                         border: '1px solid var(--border)',
                         color: 'var(--primary)',
                         fontSize: '11px',
@@ -1179,7 +1349,7 @@ export default function FeedSection({ user, token }) {
               )}
 
               {/* Engagement Interaction Toolbar (EPIC-009) */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', borderTop: '1px solid #f1f5f9', paddingTop: '8px', fontSize: '12px', color: 'var(--text-muted)', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', borderTop: '1px solid var(--border)', paddingTop: '8px', fontSize: '12px', color: 'var(--text-muted)', flexWrap: 'wrap' }}>
                 {/* Like Button */}
                 <button
                   onClick={() => handleToggleLike(post._id)}
@@ -1282,7 +1452,7 @@ export default function FeedSection({ user, token }) {
                   style={{
                     marginTop: '12px',
                     paddingTop: '12px',
-                    borderTop: '1px solid #f1f5f9'
+                    borderTop: '1px solid var(--border)'
                   }}
                   data-testid={`comments-section-${post._id}`}
                 >
@@ -1305,9 +1475,9 @@ export default function FeedSection({ user, token }) {
                           <div
                             key={comment._id}
                             style={{
-                              background: '#f8fafc',
-                              border: '1px solid #e2e8f0',
-                              borderRadius: '6px',
+                              background: 'var(--surface-muted)',
+                              border: '1px solid var(--border)',
+                              borderRadius: '8px',
                               padding: '8px 12px',
                               fontSize: '12px'
                             }}
@@ -1322,7 +1492,7 @@ export default function FeedSection({ user, token }) {
                                   <CheckCircle2 size={11} color="var(--success)" />
                                 )}
                                 {comment.author?.level && (
-                                  <span style={{ fontSize: '9px', background: '#e0e7ff', color: '#3730a3', padding: '1px 4px', borderRadius: '4px' }}>
+                                  <span style={{ fontSize: '9px', background: 'var(--indigo-bg)', color: 'var(--indigo-text)', padding: '1px 4px', borderRadius: '4px' }}>
                                     {comment.author.level}
                                   </span>
                                 )}
@@ -1395,8 +1565,10 @@ export default function FeedSection({ user, token }) {
                           flex: 1,
                           padding: '6px 10px',
                           fontSize: '12px',
-                          borderRadius: '4px',
-                          border: '1px solid var(--border)'
+                          borderRadius: '6px',
+                          border: '1px solid var(--border)',
+                          background: 'var(--input-bg)',
+                          color: 'var(--text-main)'
                         }}
                         data-testid={`comment-input-${post._id}`}
                       />
@@ -1412,7 +1584,7 @@ export default function FeedSection({ user, token }) {
                       </button>
                     </form>
                   ) : (
-                    <div style={{ fontSize: '11px', color: '#b45309', background: '#fffbeb', padding: '6px 10px', borderRadius: '4px' }} data-testid={`comment-unverified-prompt-${post._id}`}>
+                    <div style={{ fontSize: '11px', color: 'var(--warn-text)', background: 'var(--warn-bg)', border: '1px solid var(--warn-border)', padding: '6px 10px', borderRadius: '6px' }} data-testid={`comment-unverified-prompt-${post._id}`}>
                       <ShieldCheck size={12} style={{ display: 'inline', marginRight: '4px', verticalAlign: 'middle' }} />
                       Verified students only can participate in discussions.
                     </div>
@@ -1421,6 +1593,20 @@ export default function FeedSection({ user, token }) {
               )}
             </div>
           ))}
+          {activeView !== 'bookmarks' && page < totalPages && (
+            <div style={{ textAlign: 'center', marginTop: '6px' }}>
+              <button
+                type="button"
+                onClick={() => loadFeed({ page: page + 1, append: true })}
+                disabled={loadingMore}
+                className="btn-secondary"
+                style={{ padding: '7px 16px', fontSize: '12.5px', borderRadius: '8px' }}
+                data-testid="load-more-posts-btn"
+              >
+                {loadingMore ? 'Loading more...' : 'Load more posts'}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1439,10 +1625,16 @@ export default function FeedSection({ user, token }) {
       {/* Edit Post Modal */}
       {editingPost && (
         <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setEditingPost(null);
+              setEditError('');
+            }
+          }}
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(0,0,0,0.5)',
+            background: 'var(--backdrop)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -1451,31 +1643,65 @@ export default function FeedSection({ user, token }) {
           }}
           data-testid="edit-modal"
         >
-          <div style={{ background: '#fff', borderRadius: '8px', padding: '20px', width: '100%', maxWidth: '500px' }}>
-            <h3 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '12px' }}>Edit Post</h3>
+          <div style={{ background: 'var(--surface)', color: 'var(--text-main)', border: '1px solid var(--border)', borderRadius: '12px', padding: '18px', width: '100%', maxWidth: '500px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+              <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0 }}>Edit Post</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingPost(null);
+                  setEditError('');
+                }}
+                aria-label="Close edit dialog"
+                className="btn-icon-close"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            {editError && (
+              <div className="alert-box error" data-testid="edit-modal-error" style={{ marginBottom: '10px', fontSize: '12px' }}>
+                <AlertCircle size={14} style={{ flexShrink: 0 }} />
+                <span>{editError}</span>
+              </div>
+            )}
             <textarea
               value={editContent}
-              onChange={(e) => setEditContent(e.target.value)}
+              onChange={(e) => {
+                setEditContent(e.target.value);
+                if (editError) setEditError('');
+              }}
               rows={5}
-              style={{ width: '100%', padding: '8px', fontSize: '13px', borderRadius: '4px', border: '1px solid var(--border)', resize: 'vertical', marginBottom: '12px' }}
+              maxLength={3000}
+              style={{ width: '100%', padding: '8px', fontSize: '13px', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text-main)', resize: 'vertical', marginBottom: '8px' }}
               data-testid="edit-content-textarea"
             />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button
-                onClick={() => setEditingPost(null)}
-                style={{ padding: '6px 12px', fontSize: '12px', borderRadius: '4px', border: '1px solid var(--border)', background: '#fff' }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSaveEdit}
-                disabled={savingEdit || !editContent.trim()}
-                className="submit-button"
-                style={{ padding: '6px 16px', margin: 0, fontSize: '12px' }}
-                data-testid="save-edit-btn"
-              >
-                {savingEdit ? 'Saving...' : 'Save Changes'}
-              </button>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                {editContent.trim().length < 3 ? 'Minimum 3 characters required' : `${editContent.trim().length}/3000`}
+              </span>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingPost(null);
+                    setEditError('');
+                  }}
+                  className="btn-secondary"
+                  style={{ padding: '6px 12px', fontSize: '12px' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveEdit}
+                  disabled={savingEdit || editContent.trim().length < 3}
+                  className="submit-button"
+                  style={{ padding: '6px 16px', margin: 0, fontSize: '12px' }}
+                  data-testid="save-edit-btn"
+                >
+                  {savingEdit ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
             </div>
           </div>
         </div>

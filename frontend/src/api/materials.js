@@ -1,10 +1,12 @@
+import { parseJsonResponse } from './http';
+
 const API_BASE = '/api';
 
 export async function fetchMaterials(token, filters = {}) {
   const params = new URLSearchParams();
   Object.entries(filters).forEach(([key, val]) => {
     if (val !== undefined && val !== null && val !== '' && val !== 'all') {
-      params.append(key, val);
+      params.append(key, String(val));
     }
   });
 
@@ -14,22 +16,14 @@ export async function fetchMaterials(token, filters = {}) {
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch materials');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch materials');
 }
 
 export async function fetchMaterialById(token, id) {
   const res = await fetch(`${API_BASE}/materials/${id}`, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch material');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch material');
 }
 
 export async function uploadMaterial(token, payload) {
@@ -43,22 +37,14 @@ export async function uploadMaterial(token, payload) {
     headers,
     body: isFormData ? payload : JSON.stringify(payload)
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to upload material');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to upload material');
 }
 
 export async function downloadMaterial(token, id) {
   const res = await fetch(`${API_BASE}/materials/${id}/download`, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to download material');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to download material');
 }
 
 export async function updateMaterial(token, id, data) {
@@ -70,11 +56,7 @@ export async function updateMaterial(token, id, data) {
     },
     body: JSON.stringify(data)
   });
-  const resData = await res.json();
-  if (!res.ok) {
-    throw new Error(resData.message || 'Failed to update material');
-  }
-  return resData;
+  return parseJsonResponse(res, 'Failed to update material');
 }
 
 export async function deleteMaterial(token, id) {
@@ -82,9 +64,5 @@ export async function deleteMaterial(token, id) {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to delete material');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to delete material');
 }

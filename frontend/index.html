@@ -8,15 +8,20 @@
     <meta name="description" content="BD-Pharm: Private academic and social network for verified UNILAG Faculty of Pharmacy students." />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <script>
-      if (location.pathname === '/pharmalink-unilag') {
-        location.replace('/pharmalink-unilag/' + location.search + location.hash);
-      }
+      (function () {
+        try {
+          var saved = localStorage.getItem('pharmalink_theme');
+          var isDark = saved ? saved === 'dark' : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          document.documentElement.classList.toggle('dark', Boolean(isDark));
+          document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
     </script>
   </head>
   <body>
-    <div id="root"><div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:sans-serif;color:#94a3b8;background:#0d1117;"><div style="font-size:1.6rem;font-weight:700;color:#10b981;margin-bottom:0.5rem;">BD-Pharm</div><div>Loading Faculty of Pharmacy Network...</div></div></div>
+    <div id="root"><div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:sans-serif;color:var(--text-muted, #64748b);background:var(--background, #f8fafc);"><div style="font-size:1.6rem;font-weight:700;color:var(--primary, #047857);margin-bottom:0.5rem;">BD-Pharm</div><div>Loading Faculty of Pharmacy Network...</div></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

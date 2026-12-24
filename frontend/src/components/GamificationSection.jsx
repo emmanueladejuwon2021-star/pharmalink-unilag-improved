@@ -80,18 +80,18 @@ export function PointsBadgesWidget({ token }) {
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '12px',
-              padding: '12px 16px',
-              borderRadius: '10px',
-              background: 'var(--surface-raised, rgba(255,255,255,0.05))',
+              gap: '10px',
+              padding: '10px 12px',
+              borderRadius: '8px',
+              background: 'var(--surface-muted)',
               border: '1px solid var(--border)',
-              marginBottom: '16px'
+              marginBottom: '12px'
             }}
           >
-            <Star size={24} color="var(--accent, #eab308)" />
+            <Star size={20} color="var(--accent, #eab308)" />
             <div>
-              <div style={{ fontSize: '12px', opacity: 0.75 }}>Total Points</div>
-              <div style={{ fontSize: '24px', fontWeight: 700 }} data-testid="total-points">
+              <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>Total Points</div>
+              <div style={{ fontSize: '21px', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }} data-testid="total-points">
                 {data.totalPoints}
               </div>
             </div>
@@ -183,11 +183,11 @@ export default function GamificationSection({ token, user }) {
   }, [loadLeaderboard]);
 
   return (
-    <div data-testid="gamification-section" style={{ display: 'grid', gap: '16px' }}>
+    <div data-testid="gamification-section" style={{ display: 'grid', gap: '10px' }}>
       <PointsBadgesWidget token={token} />
 
-      <div className="card" data-testid="leaderboard-card">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+      <div className="card" data-testid="leaderboard-card" style={{ marginBottom: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Trophy size={20} color="var(--accent, #eab308)" />
             <h3 className="card-title" style={{ margin: 0 }}>Leaderboards</h3>
@@ -279,7 +279,7 @@ export default function GamificationSection({ token, user }) {
               </p>
             ) : (
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }} data-testid="lb-table">
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', fontVariantNumeric: 'tabular-nums' }} data-testid="lb-table">
                   <thead>
                     <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
                       <th style={{ padding: '8px' }}>Rank</th>

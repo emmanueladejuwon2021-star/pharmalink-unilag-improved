@@ -127,10 +127,17 @@ async function getComments(req, res, next) {
       return safe;
     });
 
+    // Increment post view count when a student opens the discussion thread
+    const nextViews = (Number(post.viewsCount) || 0) + 1;
+    await Post.findByIdAndUpdate(postId, { $inc: { viewsCount: 1 } }).catch((err) => {
+      if (process.env.NODE_ENV !== 'test') console.error('Failed to increment viewsCount:', err.message);
+    });
+
     return res.status(200).json({
       success: true,
       comments: safeComments,
-      count: safeComments.length
+      count: safeComments.length,
+      viewsCount: nextViews
     });
   } catch (error) {
     next(error);
@@ -226,10 +233,13 @@ async function deleteComment(req, res, next) {
     comment.isDeleted = true;
     await comment.save();
 
-    // Decrement post replies count
-    await Post.findByIdAndUpdate(postId, {
-      $inc: { repliesCount: -1 }
-    });
+    // Decrement post replies count (clamped >= 0)
+    const parentPost = await Post.findById(postId);
+    if (parentPost) {
+      await Post.findByIdAndUpdate(postId, {
+        $set: { repliesCount: Math.max(0, (Number(parentPost.repliesCount) || 0) - 1) }
+      });
+    }
 
     return res.status(200).json({
       success: true,

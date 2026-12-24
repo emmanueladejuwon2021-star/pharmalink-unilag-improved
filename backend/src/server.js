@@ -1,24 +1,25 @@
 const app = require('./app');
 const config = require('./config');
-const { connectDB, disconnectDB } = require('./config/database');
+const { connectDatabase, disconnectDatabase, getDatabaseStatus } = require('./config/database');
 
 async function startServer() {
   try {
-    // Attempt database connection, warn if MongoDB is not running locally in dev
     try {
-      await connectDB(config.mongoUri);
+      await connectDatabase();
+      const dbStatus = getDatabaseStatus();
+      console.log(`[PharmaLink API] Database connected (${dbStatus.mode}): ${dbStatus.url}`);
     } catch (dbErr) {
-      console.warn(`[Warning] MongoDB not available at ${config.mongoUri}. API running in detached DB mode.`);
+      console.warn(`[Warning] Database not available (${dbErr.message}). API running in detached DB mode.`);
     }
 
-    const server = app.listen(config.port, () => {
-      console.log(`[PharmaLink API] Server running in ${config.env} mode on http://localhost:${config.port}`);
+    const server = app.listen(config.port, '0.0.0.0', () => {
+      console.log(`[PharmaLink API] Server running in ${config.env} mode on http://0.0.0.0:${config.port}`);
     });
 
     const shutdown = async (signal) => {
       console.log(`\nReceived ${signal}. Shutting down gracefully...`);
       server.close(async () => {
-        await disconnectDB();
+        await disconnectDatabase();
         process.exit(0);
       });
     };

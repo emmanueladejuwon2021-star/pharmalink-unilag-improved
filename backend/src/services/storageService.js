@@ -79,8 +79,9 @@ async function deleteFile(fileUrl) {
   if (idx === -1) return false;
 
   const relative = fileUrl.slice(idx + marker.length);
-  const resolved = path.resolve(config.storage.localDir, relative);
-  if (!resolved.startsWith(path.resolve(config.storage.localDir))) {
+  const baseDir = path.resolve(config.storage.localDir);
+  const resolved = path.resolve(baseDir, relative);
+  if (!resolved.startsWith(baseDir + path.sep)) {
     return false;
   }
 

@@ -5,8 +5,8 @@ const API_BASE = '/api';
 export async function fetchFeed(token, filters = {}) {
   const params = new URLSearchParams();
   Object.entries(filters).forEach(([key, val]) => {
-    if (val && val !== 'all' && val !== 'All Levels') {
-      params.append(key, val);
+    if (val !== undefined && val !== null && val !== '' && val !== 'all' && val !== 'All Levels') {
+      params.append(key, String(val));
     }
   });
 
@@ -23,11 +23,7 @@ export async function fetchPostById(token, id) {
   const res = await fetch(`${API_BASE}/posts/${id}`, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch post');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch post');
 }
 
 export async function createPost(token, postData) {
@@ -39,11 +35,7 @@ export async function createPost(token, postData) {
     },
     body: JSON.stringify(postData)
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to create post');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to create post');
 }
 
 export async function updatePost(token, id, updateData) {
@@ -55,11 +47,7 @@ export async function updatePost(token, id, updateData) {
     },
     body: JSON.stringify(updateData)
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to update post');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to update post');
 }
 
 export async function deletePost(token, id) {
@@ -67,11 +55,7 @@ export async function deletePost(token, id) {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to delete post');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to delete post');
 }
 
 export async function togglePinPost(token, id) {
@@ -79,22 +63,14 @@ export async function togglePinPost(token, id) {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to toggle pin');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to toggle pin');
 }
 
 export async function fetchComments(token, postId) {
   const res = await fetch(`${API_BASE}/posts/${postId}/comments`, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch comments');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch comments');
 }
 
 export async function createComment(token, postId, commentData) {
@@ -106,11 +82,7 @@ export async function createComment(token, postId, commentData) {
     },
     body: JSON.stringify(commentData)
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to post comment');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to post comment');
 }
 
 export async function deleteComment(token, postId, commentId) {
@@ -118,11 +90,7 @@ export async function deleteComment(token, postId, commentId) {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to delete comment');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to delete comment');
 }
 
 // Social Engagement (EPIC-009)
@@ -131,11 +99,7 @@ export async function toggleLikePost(token, id) {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to toggle like');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to toggle like');
 }
 
 export async function toggleLikeComment(token, postId, commentId) {
@@ -143,11 +107,7 @@ export async function toggleLikeComment(token, postId, commentId) {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to toggle comment like');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to toggle comment like');
 }
 
 export async function toggleReLinkPost(token, id) {
@@ -155,11 +115,7 @@ export async function toggleReLinkPost(token, id) {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to toggle re-link');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to toggle re-link');
 }
 
 export async function toggleBookmarkPost(token, id) {
@@ -167,20 +123,12 @@ export async function toggleBookmarkPost(token, id) {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to toggle bookmark');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to toggle bookmark');
 }
 
 export async function fetchBookmarks(token) {
   const res = await fetch(`${API_BASE}/bookmarks`, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || 'Failed to fetch bookmarks');
-  }
-  return data;
+  return parseJsonResponse(res, 'Failed to fetch bookmarks');
 }

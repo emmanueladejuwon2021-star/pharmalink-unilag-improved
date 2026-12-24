@@ -1421,6 +1421,9 @@ describe('EPIC-011 & EPIC-012: Materials Vault & Document Storage', () => {
     fireEvent.change(screen.getByTestId('material-course-input'), {
       target: { value: 'PCT 301' }
     });
+    fireEvent.change(screen.getByTestId('material-url-input'), {
+      target: { value: 'https://example.edu/pct301_suspensions.pdf' }
+    });
 
     fireEvent.click(screen.getByTestId('submit-material-btn'));
 
